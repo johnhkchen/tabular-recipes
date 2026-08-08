@@ -548,6 +548,18 @@ change a verdict, and a run that moves both numbers at once can prove neither.
   the next person to widen a desktop breakpoint should know the sweep is not measuring what they
   are.
 
+**And one trade the reorder made, said plainly.** `go` now believes the page as soon as one reading
+agrees with the width it asked for, where before it always waited 120ms first. That waiting was
+never the point — it was in front of the check by accident — but it did paper over a disturbance
+still in progress. Modelled with something taking the viewport away again for 140ms after each load,
+the old order read the settled width every time in six runs and the new order returned during a gap
+in four of six, leaving the checker to probe a page at the wrong width. **Nothing in either sweep
+does that**, and the real evidence is that 4,260 page views come back byte-identical before and
+after; four shapes of genuine override-drop were tried on Chrome 151 and none of them dropped
+(T-015-03). It is recorded because the property changed, and because a future disturbance — a
+slower machine, a Chrome that starts dropping overrides again — would meet a `go` with less
+accidental patience in it than it used to have.
+
 ## Recorded and closed
 
 Two entries S-009 finished with, and three more the whole-season read found already closed. They are
