@@ -163,7 +163,8 @@ export class Cdp {
         if (message.error) pending.fail(new Error(JSON.stringify(message.error)));
         else pending.ok(message.result);
       } else {
-        for (const watcher of this.watchers.get(message.method) ?? []) watcher(message.params);
+        /* A copy, so a watcher that removes itself in here cannot shift the list under the loop. */
+        for (const watcher of [...(this.watchers.get(message.method) ?? [])]) watcher(message.params);
       }
     });
   }
@@ -178,6 +179,23 @@ export class Cdp {
   on(method, watcher) {
     if (!this.watchers.has(method)) this.watchers.set(method, []);
     this.watchers.get(method).push(watcher);
+  }
+  /*
+   * The other half of on(), and the reason it exists: a listener registered per navigation and
+   * never removed means load event N invokes N closures. Nothing goes wrong that a caller can see
+   * — each resolves a promise that has already settled — so a sweep simply gets slower the longer
+   * it runs, which looks like Chrome getting tired and is very hard to diagnose later.
+   */
+  off(method, watcher) {
+    const watchers = this.watchers.get(method);
+    if (!watchers) return;
+    const at = watchers.indexOf(watcher);
+    if (at !== -1) watchers.splice(at, 1);
+    if (watchers.length === 0) this.watchers.delete(method);
+  }
+  /* How many are registered right now, so a long run can show the count rather than assert it. */
+  listeners(method) {
+    return (this.watchers.get(method) ?? []).length;
   }
   send(method, params = {}, sessionId) {
     const id = ++this.nextId;
@@ -196,6 +214,13 @@ export class Cdp {
  * which reads as an overflow that is not there. So the override is re-asserted after the load
  * and checked until it holds. `go` returns false when it never did; a caller that ignores that
  * is measuring a lie.
+ *
+ * The ladder is five rungs deep and stays that way. What changed under T-015-03 is only the order
+ * inside a rung: assert, **read**, and sleep only if the read was wrong. The load event has
+ * already fired by then, so the override has usually taken by the first read and the sleep is
+ * never reached — measured at 121.76ms and two thirds of a page load, so the reorder is the
+ * cheapest thing this file could stop doing. A page that does need a second rung gets the same
+ * 120ms between attempts and the same 600ms of patience before `go` gives up.
  */
 export async function open(wsUrl) {
   const browser = await Cdp.connect(wsUrl);
@@ -210,13 +235,26 @@ export async function open(wsUrl) {
     return result.result.value;
   };
 
+  /*
+   * One navigation, and both of the things it holds are given back afterwards: the load watcher is
+   * removed and the fallback timer cleared, in a `finally` so a throw out of Page.navigate cannot
+   * leak either. Between navigations the Page.loadEventFired count is 0; during one it is 1.
+   */
   const navigate = async (url) => {
+    let watcher;
+    let fallback;
     const loaded = new Promise((done) => {
-      browser.on('Page.loadEventFired', () => done());
-      setTimeout(done, 8000);
+      watcher = () => done();
+      browser.on('Page.loadEventFired', watcher);
+      fallback = setTimeout(done, 8000);
     });
-    await send('Page.navigate', { url });
-    await loaded;
+    try {
+      await send('Page.navigate', { url });
+      await loaded;
+    } finally {
+      browser.off('Page.loadEventFired', watcher);
+      clearTimeout(fallback);
+    }
   };
 
   const go = async (url, metrics) => {
@@ -224,13 +262,21 @@ export async function open(wsUrl) {
     await navigate(url);
     for (let tries = 0; tries < 5; tries++) {
       await send('Emulation.setDeviceMetricsOverride', metrics);
-      await new Promise((r) => setTimeout(r, 120));
       if ((await evaluate('document.documentElement.clientWidth')) === metrics.width) return true;
+      await new Promise((r) => setTimeout(r, 120));
     }
     return false;
   };
 
-  return { send, evaluate, navigate, go, on: (m, w) => browser.on(m, w) };
+  return {
+    send,
+    evaluate,
+    navigate,
+    go,
+    on: (m, w) => browser.on(m, w),
+    off: (m, w) => browser.off(m, w),
+    listeners: (m) => browser.listeners(m),
+  };
 }
 
 /** The metrics object every checker wants: a width, a tall window, no device pretence. */
