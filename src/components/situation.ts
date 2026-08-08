@@ -37,6 +37,7 @@
  * src/styles/** and new files under src/components/. dials.ts is an existing component and is not
  * ours to touch, which is a constraint that made the design better rather than worse — see rule 1.
  */
+import type { Asks } from './asks.ts';
 import { type Item, type Settings, type Verdict, searchString, unsaidLine, verdict } from './dials.ts';
 import { formatDuration } from '../lib/time.ts';
 
@@ -156,12 +157,18 @@ export const TARGETS: readonly number[] = [
 /* ---- one entry of search.json ---------------------------------------------- */
 
 /**
- * The nine keys dials.ts reads, and the seven this file added.
+ * The nine keys dials.ts reads, the seven this file added, and the three asks.ts did.
  *
  * `extends Item` is load-bearing: it is what lets a scaled entry go straight into dials.ts's
  * verdict(), figures() and unsaidLine() without any of them knowing this file exists.
+ *
+ * `extends Asks` is the same move for T-016-03's three — `slack`, `slackReason` and `needs`. They
+ * are declared where their rule lives rather than copied out here, because two declarations of
+ * one shape is how a key gets renamed in one place and read from the other. Nothing in this file
+ * touches them: the situation is about people and days, and what the author said about a wok is
+ * neither.
  */
-export interface SituationItem extends Item {
+export interface SituationItem extends Item, Asks {
   /** `>> servings:`, the size every figure on this entry was measured at. */
   writtenServings: number | null;
   /**
