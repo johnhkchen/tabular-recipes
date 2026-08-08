@@ -349,13 +349,17 @@ describe('the capacity check, run for real', () => {
   });
 
   it('fails a line that is there but not whole', () => {
-    expect(run(write('probe-bare', { capacity: '>> capacity: 4' })).out).toContain('names no vessel');
+    // One spawn, both its answers. The bare line is asserted twice — what it says and that it
+    // fails — and running the checker a second time to read the other half of the same result
+    // is a subprocess for nothing.
+    const bare = run(write('probe-bare', { capacity: '>> capacity: 4' }));
+    expect(bare.out).toContain('names no vessel');
     expect(run(write('probe-vessel', { capacity: '>> capacity: 4 — the wok' })).out).toContain(
       'not what it bounds',
     );
     expect(run(write('probe-batch-claim', { capacity: '>> capacity: 2 batches — the wok, sear' })).out)
       .toContain('counts batches rather than servings');
-    expect(run(write('probe-bare', { capacity: '>> capacity: 4' })).code).toBe(1);
+    expect(bare.code).toBe(1);
   });
 
   it('warns, and does not fail, when servings is not a number to compare against', () => {
@@ -598,7 +602,7 @@ describe('what scaling does to each figure', () => {
       const schedule = buildSchedule(recipe);
       const before = handsOnEvidence(schedule);
       for (const wanted of [1, 2, 3, 12, 48]) {
-        const answer = costOf(recipe, wanted);
+        const answer = costOf(recipe, wanted, schedule);
         if (!answer) continue;
         expect(strong[answer.evidence], `${recipe.slug} at ${wanted}`).toBeLessThanOrEqual(
           strong[before],
@@ -611,7 +615,7 @@ describe('what scaling does to each figure', () => {
     for (const recipe of all) {
       const schedule = buildSchedule(recipe);
       if (schedule.assumedHandsOnMinutes === 0) continue;
-      const answer = costOf(recipe, servingsOf(recipe)! * 3);
+      const answer = costOf(recipe, servingsOf(recipe)! * 3, schedule);
       expect(answer!.assumedStandingMinutes, recipe.slug).toBeGreaterThanOrEqual(
         schedule.assumedHandsOnMinutes,
       );
@@ -709,8 +713,9 @@ describe('every recipe in the collection', () => {
   it('costs something finite at every multiplier the plan page offers', () => {
     for (const recipe of all) {
       const s = servingsOf(recipe)!;
+      const schedule = buildSchedule(recipe);
       for (const multiplier of [0.5, 1, 2, 3]) {
-        const answer = costOf(recipe, s * multiplier);
+        const answer = costOf(recipe, s * multiplier, schedule);
         expect(answer, recipe.slug).not.toBeNull();
         for (const value of Object.values(answer!.elapsed)) {
           if (typeof value === 'number') expect(Number.isFinite(value), recipe.slug).toBe(true);
@@ -724,7 +729,7 @@ describe('every recipe in the collection', () => {
   it('leaves the written figures exactly as the schedule published them', () => {
     for (const recipe of all) {
       const schedule = buildSchedule(recipe);
-      const answer = costOf(recipe, servingsOf(recipe)!)!;
+      const answer = costOf(recipe, servingsOf(recipe)!, schedule)!;
       expect(answer.standing.written, recipe.slug).toBe(schedule.handsOnMinutes);
       expect(answer.longest.written, recipe.slug).toBe(schedule.longestHandsOnMinutes);
       // At the size it is written for, nothing has been scaled at all.
