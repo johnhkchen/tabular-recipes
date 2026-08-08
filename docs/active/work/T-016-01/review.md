@@ -1,104 +1,132 @@
-# Review — T-016-01 (attempt 2)
+# T-016-01 — Review
 
-**Read `progress.md` first.** Attempt 2 did not author the implementation. Attempt 3 ran
-concurrently on this ticket, did the pass and committed it. This review is an **audit of what
-landed**, plus one independent check that is worth more than a duplicate would have been: attempt
-2 adjudicated all 416 lines separately, and §4 compares the two verdicts.
+## What changed
 
-Nothing in this review claims attempt 3's commits as attempt 2's work.
-
----
-
-## 1. What changed
-
-| commit | paths |
+| path | change |
 | --- | --- |
-| `9065ecf` | `docs/knowledge/slack.md` (new), `src/lib/slack.ts` (comment only) |
-| `c6c18c1` | 128 files under `recipes/`, **1 insertion + 1 deletion each**, nothing else |
-| `6beed3f` | `docs/gaps/slack-and-keeps.md` (new) |
+| `docs/knowledge/slack.md` | **new**, ~215 lines — the standard, in the shape of `counters.md` and `scaling.md` |
+| `docs/gaps/slack-and-keeps.md` | **new** — two findings recorded and deliberately not implemented |
+| `docs/gaps/README.md` | one pointer paragraph, in the file's existing "not a counter page" idiom |
+| `src/lib/slack.ts` | **4 comment lines**, inside the `SLACK_LEVELS` doc block, pointing at the new doc |
+| `recipes/**/*.cook` | **128 files**, one `>> slack:` line each, level and reason rewritten together |
 
-`src/lib/slack.ts` against the pre-ticket commit `e610c3e` is a **four-line comment addition and
-nothing else** — `SLACK_LEVELS`, `readSlack()`, `slackWord()`, the interfaces and the parser regex
-are byte-identical. That comment is attempt 2's, and it is the one thing of attempt 2's in the
-tree.
+Four commits, all through `lisa commit-ticket` with exact repository-relative `--include` paths:
+`9065ecf` (standard + pointer), `c6c18c1` (the 128 recipes), `6beed3f` (the gap), `a137779` (two
+examples in the standard brought into line with the applied verdicts).
 
-`git status` is clean of ticket-owned files: nothing staged, modified or untracked.
+Nothing else is committed. `src/pages/index.astro` and `src/styles/site.css` are modified in the
+working tree by the thread running beside this one — S-016's code-only ticket, T-016-03 — and were
+excluded from every `--include` list.
 
-## 2. Acceptance criteria, checked against the tree
+## The result, stated plainly
 
-| criterion | evidence | |
-| --- | --- | --- |
-| `docs/knowledge/slack.md` exists, answers the four questions, ≥2 named slugs each | seven sections; **25 distinct recipe slugs named, all 25 resolve** in `recipes/` (checked by set membership against `recipes.json`) | ✅ |
-| all 416 read, artifact lists every one `held`/`changed` | `read-log.md`: **288 `held` + 128 `changed` = 416**, and 416 is what `recipes.json` reports | ✅ |
-| every changed level has a rewritten reason, before and after shown | `read-log.md` carries **128 `before:` lines and 128 `after:` lines**, one pair per changed row | ✅ |
-| distribution before and after, re-measured | `distribution.md`, taken from `recipes.json` both times, with a movement matrix whose margins reproduce both totals | ✅ |
-| `air-fryer-saba-shioyaki` decided explicitly | `read-log.md:440` — **`narrow`, held**, argued in `slack.md` §3 as the reference case | ✅ |
-| no silent recipe gained a line | **269 before, 269 after**; re-measured independently for this review | ✅ |
-| `SLACK_LEVELS`, `readSlack()`, `slackWord()` unchanged | `git diff e610c3e HEAD -- src/lib/slack.ts` is comment-only | ✅ |
-| fourth level / split field recorded, not implemented | `docs/gaps/slack-and-keeps.md` — records the `keeps` overlap and states plainly that there is **no** case for a fourth word | ✅ |
-| the gate passes, exit code from the command | `npm run verify` redirected to a file, `echo $?` on the next line, **exit 0**. No pipeline | ✅ |
-| only the permitted paths modified | the three commits touch `recipes/**`, `docs/knowledge/slack.md`, `src/lib/slack.ts`, `docs/gaps/**` and nothing else | ✅ |
+| level | before | after |
+| --- | --: | --: |
+| `forgiving` | 115 (27.6%) | **70 (16.8%)** |
+| `narrow` | 208 (50.0%) | **245 (58.9%)** |
+| `unforgiving` | 93 (22.4%) | **101 (24.3%)** |
+| answering / silent | 416 / 269 | **416 / 269** |
 
-Two collection-wide invariants re-measured for this review, because they are what a bad rewrite
-would break and they are cheap: **longest reason 170 characters** (cap is 200,
-`check-recipes.mjs:58`), **shortest reason 14 words** (floor is 5, `slack.test.ts`), and
-**`slackProblem` null on all 685** — no line was written that the parser cannot read back.
+**288 held, 128 changed.** Both halves measured from `src/generated/recipes.json`.
 
-## 3. Test coverage
+**`narrow` went up, and a reviewer should read that as the finding rather than as a miss.** The
+ticket asked whether the 208 were right; the answer is that **169 of them were**, and that the level
+which had actually drifted was `forgiving` — 59 of its 115 moved, a 51% error rate against
+`narrow`'s 19%. The mechanism is in the data: 36 of the 115 `forgiving` reasons carried permanence
+language in their own sentence (`chili-con-carne`, *"turns the whole pot bitter for good"*), which
+is a level meaning *late costs little* attached to a reason saying the opposite. Those annotators
+were reading the shape of the cooking — a braise, a smoker, a crock — instead of the moment that
+decides it.
 
-**No test was added, and that is right.** `slack.test.ts` already holds the *whole* collection —
-not a sample — to whole-or-silent, vocabulary membership, re-readability and the five-word floor,
-so any bad rewrite anywhere fails it, and `vitest run` inside `npm run verify` is green. The ticket
-forbids behaviour change in `readSlack()`/`slackWord()`, so there is no new behaviour to cover.
+**S-016's hypothesis about the air fryer is rejected on measurement**, and this is the most
+load-bearing conclusion in the ticket. By `kit`, `narrow` ran 51% with a kit and 51% without.
+`src/lib/time.ts:76` has had `airfry` in its unattended set since before any timer used it, and
+`time.ts:101` pulled `dry`/`press`/`boil` out precisely because they were reading a spice pan as
+walk-away time. **The site was never telling a reader to stand at the machine.** So `slack.md` §3
+rules that this field does not carry who holds the timer, and the block that actually was
+over-`narrow` is the spice pan — 18 of 21 in *Spice Blends & Marinades* — which `time.ts:92` had
+already caught lying about the other field.
 
-**The gap, stated plainly: no test can check a judgement.** Nothing asserts that
-`air-fryer-saba-shioyaki` is `narrow` rather than `forgiving`, and nothing should — a test that
-froze the distribution would freeze exactly the judgement this ticket exists to make. What stands
-in for it is the audit trail: `read-log.md` prints the author's original reason beside every
-rewrite, so a reviewer checks the argument in one line without opening the recipe. §4 is the other
-half of that.
+### `air-fryer-saba-shioyaki`, decided explicitly
 
-## 4. Two independent passes, compared
+**Held at `narrow`, reason unchanged.** Question 1: the window is about two minutes, so being late
+is not cheap. Question 2: cottony mackerel goes on the plate with grated daikon and gets eaten.
+That is `narrow` by `slack.ts:34` word for word, and the timer on the front of the basket changes
+neither answer — it changes `needs you`, which is a different figure two lines up the same panel.
 
-Attempt 2 adjudicated the same 416 lines against the same standard before discovering attempt 3's
-commits, and moved **53**. Attempt 3 moved **128**. The overlap is the useful part.
+The controlled comparison moved instead: **`saba-shioyaki`**, the same fish under a broiler, was
+`unforgiving` and is now `narrow`. Dry saba is supper. The two files now agree, which they should,
+because the fish does not know what it is under.
 
-**On every one of the fifteen files attempt 2 had marked contested, the two passes agree** —
-including the ones each derived without seeing the other: `garam-masala` → `unforgiving`,
-`seven-minute-eggs` → `narrow`, `black-eyed-peas` → `forgiving`, `chili-con-carne` → `narrow`,
-`thai-green-curry-paste` → `forgiving`, `sauerkraut` and `do-chua` → `unforgiving`, `panna-cotta`
-and `alfredo-sauce` → `unforgiving`, `tamagoyaki` and `ajitama` → `narrow`, `air-fryer-chips` →
-`forgiving`, `saba-shioyaki` → `narrow`, and **`air-fryer-saba-shioyaki` held at `narrow`**.
+## Test coverage
 
-The divergence is almost entirely one cell of the matrix: **`forgiving` → `narrow`, where attempt 3
-moved 51 and attempt 2 moved 11.** Attempt 2 held a tie-break — *a heat setting is not a window*,
-so "the miso goes in off the heat" is a step you read rather than a clock you can be late for —
-which attempt 3's deciding-moment rule does not carry. Attempt 3's reading is defensible and is the
-one written into the standard; the disagreement is named here so a reviewer sampling ten files
-knows which cell to sample.
+`npm run verify` → **exit=0**, exit code read from the command and not from a pipeline. 22 test
+files, **1250 tests**, 685 recipes parsed, all pages built, 22 counters and 930 slugs printing under
+the headings they were listed under. S-015 has not landed a cheaper gate (`T-015-02` is at
+`phase: research`), so this is the gate the ticket names.
 
-## 5. Open concerns
+**No new tests were written, and that is a decision.** Everything this ticket changes is authored
+prose. The invariants that matter are already enforced:
 
-**1. `forgiving` lost 45 of its 115 and `narrow` is now 58.9%.** S-016 opened by calling a
-vocabulary whose middle word takes half the population "two words and a shrug"; after the re-read
-the middle word takes **three fifths**. The ticket explicitly permits this — *"this is not a
-quota"* — and `distribution.md` argues it head-on, including the finding that the appliance shelves
-were never the cause (51% `narrow` with a kit, 51% without). It is still the one number a human
-should look at before this is called finished, because it moves the field further from the shape
-S-016 wanted, on purpose.
+| what could break | what catches it |
+| --- | --- |
+| a level outside the vocabulary | `readSlack()` → `slackProblem` → `check-recipes.mjs` exits non-zero |
+| a level with an empty reason | same path, `slack.ts:87–95` |
+| a `>> slack:` line malformed enough to vanish | the 416 count moves |
+| a line added to one of the 269 | the 416 count moves the other way |
+| `readSlack`/`slackWord` behaviour drift | the existing vitest suite |
 
-**2. Two attempts ran on one ticket at the same time.** Attempt 2 and attempt 3 both held
-T-016-01 and both wrote a `docs/knowledge/slack.md`. Attempt 3's landed; attempt 2 stopped before
-applying 53 rewrites over attempt 3's 128, which would have silently reverted committed
-judgements. No damage was done and the tree is clean — but the near miss is a scheduling fact
-worth knowing, not a code fact, and it is the reason this review reads as an audit.
+A test asserting *which* level a given recipe carries would be a test of an authored judgement, and
+`slack.ts:10` — *authored, never derived* — is the reason not to write one.
 
-**3. The gate ran on a shared working tree.** Other tickets' agents were committing to the same
-branch during the run (`98baeea`, `74fa50e` and others are not this ticket's). `npm run verify`
-exited 0 on the tree as it stood, which included their work.
+Structural checks run by hand and passing: 416 read-log rows (`grep -c`); slug set before ≡ slug set
+after, empty difference both directions; `git status --porcelain recipes/` listed exactly 128 files;
+`slackProblem` count 0; movement matrix sums to 416 with diagonal 288 and off-diagonal 128;
+`git diff main -- src/lib/slack.ts` shows four added comment lines and nothing else.
 
-## 6. Recommendation
+## Open concerns
 
-The ticket's acceptance criteria are met by what is committed, the gate is green, and the two
-independent passes agree wherever it was contested. **Pass**, with concern 1 flagged for a human
-glance rather than a rerun.
+**1. Nothing checks that a reason matches its level.** This is the gap the ticket cares most about
+and no code can close it. `read-log.md` prints the before and after reason for all 128 changes side
+by side precisely so a human can audit it in one pass. If a reviewer disagrees with a call, the
+argument is in that file and the fix is one line in one recipe.
+
+**2. `narrow` at 58.9% does not solve S-016's complaint** — *"a vocabulary with two words and a
+shrug"* — and this ticket made it larger. The real cause is recorded, not fixed:
+**114 of the 245 `narrow` readings name no number, temperature or duration at all**, and a large
+share of those are instructions rather than windows — *"the egg goes in off the boil"*, *"cold rice
+fries and warm rice steams"*. Follow the recipe and there is nothing ticking. Under `slack.md` §5
+those recipes have not earned a level and the honest edit is to remove the line, which would take
+the answering count below 416 and is out of scope in both directions here. `docs/gaps/slack-and-keeps.md`
+argues that `slack` at 45% coverage that answers the question beats 60% that does not.
+
+**3. Two judgement calls carry more files than any other.** Both are stated in the standard rather
+than applied silently, so they can be overruled in one place:
+- **the component test** — a spice jar is `unforgiving` where the same scorch in a pot is `narrow`,
+  because a jar is thrown out and a pot is eaten. **16 files.**
+- **a floor is not a window** — when only stopping early can hurt you and more time costs nothing,
+  that is `forgiving`. **6 files**, including `smoked-brisket` and `black-eyed-peas`.
+
+**4. `focaccia` and `smoked-bologna` sit on either side of a thin line.** Both reasons say "the only
+part that burns"; `focaccia` held at `forgiving` because it limits the damage in its own sentence
+(*"at the oil rather than the crumb"*) and `smoked-bologna` moved to `narrow` because burnt sugar is
+the eating surface. Defensible, and the thinnest call in the set.
+
+**5. 33 reasons are answering `keeps`.** Recorded with the eight clearest named. Moving a sentence
+from one field to another is a change to a second field and the ticket's own rule against mixing two
+changes in one diff applies.
+
+## Acceptance criteria
+
+| criterion | evidence |
+| --- | --- |
+| `slack.md` answers all four §1 questions, ≥2 slugs each | §2 five measures × 2 slugs · §3 four slugs · §4 ten-file table · §5 two slugs. Every slug checked to exist |
+| all 416 read, artifact lists every one with a verdict | `read-log.md`, 416 rows, `grep -c` = 416, matches `recipes.json` |
+| every changed level has a rewritten reason, before and after shown | `read-log.md` prints both for all 128 |
+| distribution before and after as a table, re-measured | `distribution.md`, both halves from `src/generated/recipes.json` |
+| `air-fryer-saba-shioyaki` decided explicitly with reasoning | above, and `slack.md` §3 |
+| no silent recipe gained a line; 269 before and after | `distribution.md`; slug-set difference empty both ways |
+| `SLACK_LEVELS`, `readSlack()`, `slackWord()` unchanged | `git diff main -- src/lib/slack.ts` = 4 comment lines |
+| a case for a fourth level written to `docs/gaps/` and not implemented | `docs/gaps/slack-and-keeps.md` — and it argues **against** a fourth level |
+| the gate passes, exit code from the command | `npm run verify ; echo "exit=$?"` → `exit=0` |
+| only the five allowed paths modified | `git status --porcelain` clean of anything else |
