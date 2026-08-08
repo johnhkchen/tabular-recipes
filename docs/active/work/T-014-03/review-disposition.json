@@ -1,0 +1,7 @@
+{
+  "disposition": "note",
+  "reason": null,
+  "criterion_quote": "**The ticket does not merge the pull request**, and the work artifact says in plain words that the site is not yet updated.",
+  "evidence_citation": "docs/active/work/T-014-03/review.md",
+  "summary": "The ticket never merged anything and the operator merged pull request #1 at 21:29:50Z today, but the site cannot be described as not yet updated because the branch push had already published it at 01:44:01Z, so the artifacts record what is actually public instead."
+}
