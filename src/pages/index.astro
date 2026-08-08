@@ -192,6 +192,7 @@ const teaser = (slugs: RawRecipe[]) =>
     tallyLine,
   } from '../components/dials.ts';
   import type { Settings } from '../components/dials.ts';
+  import { needsLine, slackLine } from '../components/asks.ts';
   import {
     NOBODY,
     SHOW_DROPPED,
@@ -260,8 +261,12 @@ const teaser = (slugs: RawRecipe[]) =>
 
     /*
      * A card is a title and the lines somebody asked for: the reason it is on this list, then the
-     * figures the dials were set against. A plain search asks for neither and gets exactly the
-     * card it always did — one line, no class, the counters it sits on.
+     * figures the dials were set against. A plain search asks for neither and gets the counters
+     * it sits on — one line, no class, as it always did.
+     *
+     * Under all of that, two lines nobody asked for and everybody needed: what the recipe wants
+     * out of a cupboard, and what the author said goes wrong. See asks() below for why they are
+     * not conditional on anything.
      */
     const card = (item: SituationItem, lines: { text: string; cls?: string }[]) => {
       const li = document.createElement('li');
@@ -281,6 +286,21 @@ const teaser = (slugs: RawRecipe[]) =>
       li.append(a);
       return li;
     };
+
+    /*
+     * What the recipe asks of you, on every card the page draws — the three shelves are all
+     * places a reader is choosing from, and choosing is the thing that used to happen before
+     * either of these lines was reachable.
+     *
+     * The kit goes above the judgement because it is a gate: you have an ice-cream machine or you
+     * do not, and no sentence about custard matters until that is settled. Both lines come back
+     * empty when the author said nothing, and card() skips an empty line — so a recipe that
+     * declared neither draws exactly the card it drew before this existed.
+     */
+    const asks = (item: SituationItem) => [
+      { text: needsLine(item), cls: 'needs' },
+      { text: slackLine(item), cls: 'slack' },
+    ];
 
     const more = (text: string) => {
       const li = document.createElement('li');
@@ -372,15 +392,15 @@ const teaser = (slugs: RawRecipe[]) =>
        */
       hits.replaceChildren(
         ...passes.slice(0, SHOW_PASSES).map((item) =>
-          card(
-            item,
-            dialsOn || sized
+          card(item, [
+            ...(dialsOn || sized
               ? [
                   { text: sized ? reason(item, situation) : '', cls: 'reason' },
                   { text: dialsOn ? figures(scaledFor(item, situation), settings) : '', cls: 'figures' },
                 ]
-              : [{ text: item.counters.join(' · ') }],
-          ),
+              : [{ text: item.counters.join(' · ') }]),
+            ...asks(item),
+          ]),
         ),
       );
       if (passes.length > SHOW_PASSES) {
@@ -398,7 +418,12 @@ const teaser = (slugs: RawRecipe[]) =>
       notAtSizeList.replaceChildren(
         ...notAtThisSize
           .slice(0, SHOW_DROPPED)
-          .map((item) => card(item, [{ text: dropped(item, settings, situation), cls: 'reason' }])),
+          .map((item) =>
+            card(item, [
+              { text: dropped(item, settings, situation), cls: 'reason' },
+              ...asks(item),
+            ]),
+          ),
       );
       if (notAtThisSize.length > SHOW_DROPPED) {
         notAtSizeList.append(more(`and ${notAtThisSize.length - SHOW_DROPPED} more that don’t`));
@@ -408,7 +433,12 @@ const teaser = (slugs: RawRecipe[]) =>
       unsaidList.replaceChildren(
         ...unsaid
           .slice(0, SHOW_UNSAID)
-          .map((item) => card(item, [{ text: silence(item, settings, situation), cls: 'unsaid' }])),
+          .map((item) =>
+            card(item, [
+              { text: silence(item, settings, situation), cls: 'unsaid' },
+              ...asks(item),
+            ]),
+          ),
       );
       if (unsaid.length > SHOW_UNSAID) {
         unsaidList.append(more(`and ${unsaid.length - SHOW_UNSAID} more we can’t say for`));
