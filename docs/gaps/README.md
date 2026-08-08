@@ -560,6 +560,46 @@ after; four shapes of genuine override-drop were tried on Chrome 151 and none of
 slower machine, a Chrome that starts dropping overrides again — would meet a `go` with less
 accidental patience in it than it used to have.
 
+### The sweep checks a local copy of the site, not the site
+
+**Both checkers serve `dist/` off the local disk. Neither can be pointed at a URL, and the URL that
+would be worth pointing them at does not exist yet.** T-015-04 put the sweep on a CI runner and
+wrote the promotion that uploads a version before the sweep and promotes that same version after
+it — so for the first time there is a *specific artifact* being checked. What is still being checked
+is a directory on the runner, not the thing a reader receives.
+
+Checking the deployed artifact would be **strictly better**, and the reason is not purity. Between
+`dist/` and a reader stand `html_handling: "force-trailing-slash"`, `not_found_handling:
+"404-page"`, Cloudflare's asset serving and its caching — four things the sweep has never once
+looked through. A page that scrolls sideways only because of what Cloudflare returned for its
+stylesheet is exactly the S-004 phantom, and the local sweep cannot see it in either direction.
+
+Two things block it, and only the first is a coding problem:
+
+1. **Neither checker has a base-URL path through it.** `--root <dir>` goes to `serve(dir)`
+   (`scripts/browser.mjs:64-79`), which answers every request with
+   `readFile(join(dir, path))`; the route list is `pages(dir)` walking the filesystem
+   (`browser.mjs:82-90`). There is no place a hostname could enter. This is not a flag — it is a
+   second way for both scripts to find pages and fetch them, plus a decision about what to do when
+   the origin is slow or rate-limits 710 requests. **It belongs to a later story**, and it should be
+   scoped as a script change, not as CI configuration.
+2. **The preview URL is not generated for this Worker.** Cloudflare documents that
+   `wrangler versions upload` returns a preview URL per version; two versions uploaded from this
+   repo (`3590c026…`, `1530e8ee…`) returned an ID and **no URL**, and the hostname the documented
+   `<version-prefix>-<worker>.<subdomain>.workers.dev` format predicts answers **Cloudflare error
+   1042** — no Worker on this hostname. The account says why:
+   `GET /accounts/…/workers/scripts/tabular-recipes/subdomain` reports
+   `{"enabled": false, "previews_enabled": false}`, and the `PATCH` that would flip
+   `previews_enabled` is refused to a wrangler OAuth session with
+   **`10405 Method not allowed for this authentication scheme`**. It needs the dashboard toggle or
+   an API token — **a person, not an agent**. `wrangler.jsonc` now carries `"preview_urls": true`
+   so that a later `wrangler versions deploy` cannot compute the default (`preview_urls` follows
+   `workers_dev`, which a `routes` block turns off) and quietly undo that person's work.
+
+Recorded, not built. The measured facts that make it worth doing are above; the ceiling is that
+neither half is small, and inventing a workaround for the second under time pressure would have been
+worse than writing this down.
+
 ## Recorded and closed
 
 Two entries S-009 finished with, and three more the whole-season read found already closed. They are
