@@ -33,30 +33,41 @@
  * control could only gate on the level, which strips the reason — so what was missing was never
  * a knob. It was a sentence on the card.
  *
- * THE SHAPE, AND WHAT IT COST. Measured on the built endpoint at c6c18c1, 685 recipes. Both
+ * THE SHAPE, AND WHAT IT COST. Measured on the built endpoint at ee855ff, 685 recipes. Both
  * figures come off ONE build — the after file as it ships, and the same file with these three
- * keys deleted — because two builds minutes apart are two different corpora while T-016-01 is
- * re-reading slack lines, and a before that moved is not a before:
+ * keys deleted — because two builds minutes apart are two different corpora while T-016-01 and
+ * T-016-02 are re-reading recipes, and a before that moved is not a before:
  *
  *     npm run build:isolated
  *     wc -c search.json ; gzip -9nc search.json | wc -c
  *
- *     before   345,506 raw   70,015 gzipped
- *     after    413,910 raw   93,209 gzipped     (+68,404 raw, +19.8%; +23,194 gzip, +33.1%)
+ *     before   345,044 raw   70,038 gzipped
+ *     after    413,448 raw   93,153 gzipped     (+68,404 raw, +19.8%; +23,115 gzip, +33.0%)
+ *
+ * THE TOTALS MOVE AND THE DELTA DOES NOT, which is the useful thing about measuring this way.
+ * Re-measured at c6c18c1, ed6e86d and ee855ff across two days of annotation, the before and after
+ * totals each drifted a few hundred bytes as authors rewrote sink and slack lines; +68,404 raw
+ * reproduced to the byte every time. Three keys cost what they cost whatever words are in them.
  *
  * Three shapes were possible and this is the expensive one: the whole reason, on every recipe
  * that has one. The other two were measured and rejected.
  *
- *   - SHIP THE LEVEL, FETCH THE REASON. +2,067 gzipped instead of +23,194, and it puts a fetch
+ *   - SHIP THE LEVEL, FETCH THE REASON. +1,932 gzipped instead of +23,115, and it puts a fetch
  *     back on a page whose whole design is that one request answers everything it can be asked.
  *     Sixty cards means sixty requests or a second bulk file, and in the window between the card
  *     drawing and the reason landing the card says "Narrow" and nothing else — which is the vibe
  *     src/lib/slack.ts refuses to record, just briefly.
- *   - SHIP THE REASON ONLY WHERE IT CHANGES A DECISION. +17,446 gzipped: it buys 23% back by
- *     hiding the 115 `forgiving` sentences. It cannot justify that. "An extra hour in the pot
+ *   - SHIP THE REASON ONLY WHERE IT CHANGES A DECISION. +19,831 gzipped: it buys 14% back by
+ *     hiding the 70 `forgiving` sentences. It cannot justify that. "An extra hour in the pot
  *     changes little" is the sentence that tells a tired person they can start this and answer
- *     the door, and a rule keyed on the level word would also bake today's `narrow` drift into
- *     the transport layer while T-016-01 is re-reading it.
+ *     the door.
+ *
+ *     AND WATCH WHAT THAT SAVING DID. It was 23% — 115 forgiving sentences — when this was first
+ *     measured at c6c18c1. T-016-01's re-read moved 45 recipes off `forgiving` and the saving fell
+ *     to 14% without one line of code changing. A number that halves because an author picked a
+ *     different word is not a saving, it is a hostage, and a rule keyed on the level word would
+ *     have baked that drift into the transport layer. This is the strongest argument against the
+ *     shape, and it only exists because the figure was measured twice.
  *
  * ON THE 47 KB ABOVE. The reason text is 48,277 bytes — the same order as the 47 KB this header
  * says was removed — but it is honest to say that the payload grew by 68,404, not 48,277: the
