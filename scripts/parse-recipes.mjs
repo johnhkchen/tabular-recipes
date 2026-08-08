@@ -18,6 +18,17 @@ const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT_FILE = path.join(ROOT, 'src/generated/recipes.json');
 const COUNTERS_FILE = path.join(ROOT, 'src/data/counters.json');
 
+/*
+ * The corpus is written compact, because eighteen test files import it and Vite compiles a
+ * module body out of it for each one — the indentation was costing about 0.44s of a 2.4s suite
+ * and 1.8MB on disk, and nothing that reads the file cares about it.
+ *
+ * `--pretty` writes the indented form back, for when the point is to open the file and read a
+ * recipe. Nothing in package.json passes it, so what npm run recipes, dev, build and verify all
+ * produce is the compact form; the readable one is a thing a person asks for.
+ */
+const pretty = process.argv.includes('--pretty');
+
 const { counters: COUNTERS } = JSON.parse(fs.readFileSync(COUNTERS_FILE, 'utf8'));
 const counterNames = new Set(COUNTERS.map((c) => c.name));
 
@@ -226,7 +237,7 @@ for (const recipe of recipes) recipe.variants ??= [];
 /* ---- write --------------------------------------------------------------- */
 
 fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
-fs.writeFileSync(OUT_FILE, `${JSON.stringify(recipes, null, 2)}\n`);
+fs.writeFileSync(OUT_FILE, `${JSON.stringify(recipes, null, pretty ? 2 : 0)}\n`);
 
 const named = recipes.filter((r) => !r.countersInferred).length;
 const withTimers = recipes.filter((r) => r.steps.some((s) => s.timers.length)).length;
