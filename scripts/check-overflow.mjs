@@ -106,10 +106,29 @@ const routes = only.length
       .map((file) => '/' + relative(root, file).replace(/index\.html$/, ''));
 
 const build = watchBuild(root);
+
+/*
+ * A build that changed underneath the sweep serves some pages with their stylesheet and some
+ * without, and an unstyled page has no overflow-x: auto anywhere. Whatever this run found, it is
+ * not evidence — in either direction. Two tickets in S-004 chased a page reported by exactly
+ * this race, so it is named rather than left to be rediscovered a third time.
+ *
+ * Said from one place because it is said from two: every hundred pages, so a poisoned run stops
+ * in seconds rather than after the full sweep, and once more at the end for a build that moved
+ * inside the last hundred. The sentence and the exit code are the same either way.
+ */
+const notEvidence = () => {
+  console.error(
+    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
+      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
+  );
+};
+
 const { server, port } = await serve(root);
 let chrome;
 let failures = 0;
 let checked = 0;
+let poisoned = false;
 
 try {
   chrome = await launch();
@@ -118,7 +137,7 @@ try {
   if (shots) await mkdir(resolve(ROOT, shots), { recursive: true });
   const manifest = [];
 
-  for (const width of widths) {
+  sweep: for (const width of widths) {
     const metrics = viewport(width);
     for (const route of routes) {
       /*
@@ -154,11 +173,20 @@ try {
         manifest.push(`${createHash('sha256').update(shot.data).digest('hex')}  ${name}`);
       }
 
-      if (checked % 100 === 0) console.error(`  …${checked} pages`);
+      /* The build is asked here too, not only at the end: a run reading a moving build is not
+       * evidence, and there is no reason to spend seven more minutes finding that out. */
+      if (checked % 100 === 0) {
+        console.error(`  …${checked} pages`);
+        if (build.moved()) {
+          poisoned = true;
+          break sweep;
+        }
+      }
     }
   }
 
-  if (shots) {
+  /* No manifest off a build that moved: hashes of shots taken mid-build are the same lie. */
+  if (shots && !poisoned) {
     await writeFile(join(resolve(ROOT, shots), 'hashes.txt'), manifest.join('\n') + '\n');
     console.log(`\n${manifest.length} shots and their hashes in ${shots}/`);
   }
@@ -173,17 +201,8 @@ try {
 chrome.child.kill();
 server.close();
 
-/*
- * A build that changed underneath the sweep serves some pages with their stylesheet and some
- * without, and an unstyled page has no overflow-x: auto anywhere. Whatever this run found, it is
- * not evidence — in either direction. Two tickets in S-004 chased a page reported by exactly
- * this race, so it is named rather than left to be rediscovered a third time.
- */
-if (build.moved()) {
-  console.error(
-    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
-      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
-  );
+if (poisoned || build.moved()) {
+  notEvidence();
   process.exit(2);
 }
 

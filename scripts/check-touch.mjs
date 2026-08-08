@@ -4,8 +4,8 @@
  * kept. Writes nothing.
  *
  *   npm run build
- *   node scripts/check-touch.mjs                       # every page, at 375px and 390px
- *   node scripts/check-touch.mjs --width 375           # one width
+ *   node scripts/check-touch.mjs                       # every page, at 375px, 390px and 768px
+ *   node scripts/check-touch.mjs --width 375           # one width, and it says what that drops
  *   node scripts/check-touch.mjs / /list/ /miso-ramen/ # a few pages
  *
  * Exits 0 if everything is reachable, 1 if something is not, 2 if it could not look.
@@ -29,8 +29,22 @@
  *   4. .cell--ingredient is `sticky` below 44rem and `static` above it — the pinned column is
  *      a narrow-width behaviour and must not leak onto a desktop
  *
- * Claim 4 needs a width on each side of the breakpoint, so it also runs once at 768px, where
- * the answer must be the opposite.
+ * Claim 4 needs a width on each side of the breakpoint, so 768px is the third width in the
+ * default, where the answer must be the opposite.
+ *
+ * ---- what the third width costs, since somebody will ask ------------------
+ *
+ * A third of this run. 710 pages load again at 768px and each says one boolean:
+ * `.cell--ingredient` must not compute to `position: sticky`. 685 of the 710 built pages carry a
+ * table at all, so scoping the pass to those would save 25 loads — 1.2% — and would change the
+ * page-view count this run prints, which is the one number a before-and-after comparison of this
+ * script rests on. That is not a trade; T-015-03 measured it and kept the pass whole.
+ *
+ * It is kept for what it buys, not out of habit: the pinned column is the one narrow-width
+ * behaviour that would be invisible on a desktop if it leaked, because a leaked sticky column
+ * looks perfectly ordinary until the table is wide enough to scroll under it. Nothing else on
+ * the board makes that claim. What was wrong was never the cost — it was that the width did not
+ * appear in the default, so a reader counting widths off the command line saw two and got three.
  *
  * ---- what it does not count, and why --------------------------------------
  *
@@ -69,14 +83,23 @@ const flag = (name, fallback) => {
   return i === -1 ? fallback : argv[i + 1];
 };
 const root = resolve(ROOT, flag('root', 'dist'));
-const widths = String(flag('width', '375,390')).split(',').map(Number);
+
+/*
+ * Three widths, and the default says all three out loud.
+ *
+ * It used to name two and run three: 768 was appended to whatever the caller asked for, so the
+ * only way to learn how wide this sweep really goes was to count navigations — which is what
+ * T-015-01 had to do. The third pass is kept and it is now declared. What it costs and what it
+ * buys is in the header above; what it stops being is invisible.
+ */
+const widths = String(flag('width', '375,390,768')).split(',').map(Number);
 const only = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
 
 /** The floor, in one place, because it is the number the whole story is written around. */
 const THUMB = 44;
 
-/** Above `snug` the pinned column must be gone. One width is enough to prove a negative here. */
-const DESKTOP = 768;
+/** `snug`, 44rem — where the pinned column lives. Above it, claim 4 must come back false. */
+const SNUG = 704;
 
 /*
  * How much unseen table counts as "the table continues past the edge".
@@ -204,11 +227,42 @@ const routes = only.length
       .sort()
       .map((file) => '/' + relative(root, file).replace(/index\.html$/, ''));
 
+/*
+ * Claim 4 is a negative — the pinned column must be gone above 44rem — and a negative needs a
+ * width on the far side of the breakpoint. The default has one. A caller who narrows the widths
+ * past it is not doing anything wrong, but they are no longer making that claim, and a check that
+ * disappears without saying so is how coverage goes missing.
+ */
+if (!widths.some((w) => w > SNUG)) {
+  console.error(
+    `no width above ${SNUG}px in this run, so nothing here checks that the ingredient column ` +
+      `stops being pinned above 44rem. Add one — 768 is the default's third width.`,
+  );
+}
+
 const build = watchBuild(root);
+
+/*
+ * The same refusal check-overflow.mjs makes, for the same reason: a build that moved underneath
+ * the sweep served some pages without their stylesheet, and an unstyled control has none of the
+ * heights this file is measuring. Nothing the run found is evidence, in either direction.
+ *
+ * Said from one place because it is said from two: every hundred pages, so a poisoned run stops in
+ * seconds rather than after the full sweep, and once more at the end for a build that moved inside
+ * the last hundred. The sentence and the exit code are the same either way.
+ */
+const notEvidence = () => {
+  console.error(
+    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
+      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
+  );
+};
+
 const { server, port } = await serve(root);
 let chrome;
 let faults = 0;
 let checked = 0;
+let poisoned = false;
 
 /** Said once per distinct fault, not once per page: 658 identical lines teach nothing. */
 const already = new Set();
@@ -225,8 +279,8 @@ try {
   const base = `http://127.0.0.1:${port}`;
   let seeded = false;
 
-  for (const width of [...widths, DESKTOP]) {
-    const narrow = width <= 704; /* `snug`, 44rem — where the pinned column lives */
+  sweep: for (const width of widths) {
+    const narrow = width <= SNUG;
     const metrics = viewport(width);
     for (const route of routes) {
       if (!(await page.go(`${base}${route}`, metrics))) {
@@ -251,10 +305,18 @@ try {
        * is the 768px pass, and with the counter below the `continue` it printed nothing for the
        * whole of it — a tool that looks hung for five minutes is a tool nobody runs twice.
        */
-      if (checked % 100 === 0) console.error(`  …${checked} pages`);
+      if (checked % 100 === 0) {
+        console.error(`  …${checked} pages`);
+        /* The build is asked here too, not only at the end: a run reading a moving build is not
+         * evidence, and there is no reason to spend six more minutes finding that out. */
+        if (build.moved()) {
+          poisoned = true;
+          break sweep;
+        }
+      }
 
       /* Above the breakpoint only claim 4 is being made; the rest is the desktop drawing. */
-      if (width === DESKTOP) {
+      if (!narrow) {
         if (seen.table?.pinned === true) {
           say(`leak`, `LEAKS    ${width}px  ${route}  the ingredient column is still pinned above 44rem`);
         }
@@ -304,15 +366,12 @@ try {
 chrome.child.kill();
 server.close();
 
-if (build.moved()) {
-  console.error(
-    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
-      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
-  );
+if (poisoned || build.moved()) {
+  notEvidence();
   process.exit(2);
 }
 
-const widthList = [...widths, DESKTOP].join('px, ') + 'px';
+const widthList = widths.join('px, ') + 'px';
 console.log(
   faults === 0
     ? `\n${checked} page views at ${widthList} — everything a thumb has to hit is ${THUMB}px, ` +
