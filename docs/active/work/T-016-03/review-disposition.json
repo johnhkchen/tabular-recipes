@@ -1,0 +1,7 @@
+{
+  "disposition": "note",
+  "reason": null,
+  "criterion_quote": "`npm run verify` passes and `npm run verify:mobile` passes, both with the exit code taken from the command rather than a pipeline, and the sweep is run **after** the card change rather than before it.",
+  "evidence_citation": "docs/active/work/T-016-03/review.md",
+  "summary": "The mobile sweep was run eight times after the card change and exited 2 — could not look — every time because another agent rebuilt the shared build directory mid-run, while the isolated version of the same sweep passed at exit 0 over the same 710 pages."
+}
