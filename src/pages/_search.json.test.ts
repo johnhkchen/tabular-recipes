@@ -14,6 +14,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import recipes from '../generated/recipes.json';
+import { needsOf } from '../components/asks.ts';
 import { TARGETS } from '../components/situation.ts';
 import { buildSchedule, handsOnEvidence } from '../lib/schedule.ts';
 import { costOf, servingsOf } from '../lib/scaling.ts';
@@ -38,6 +39,9 @@ interface Item {
   scaled?: number[][];
   keepsText?: string;
   keepsCharacter?: string;
+  slack?: string;
+  slackReason?: string;
+  needs?: string[];
 }
 
 const all = recipes as unknown as RawRecipe[];
@@ -71,17 +75,21 @@ describe('the endpoint itself', () => {
   });
 
   /*
-   * Twelve keys on every recipe and four more that are there only where the recipe said
-   * something. Absent rather than null, so 639 entries with no vessel and 547 with nothing said
-   * about keeping cost the file nothing at all — JSON.stringify drops an undefined.
+   * Twelve keys on every recipe and eight more that are there only where the recipe said
+   * something. Absent rather than null, so 639 entries with no vessel, 547 with nothing said
+   * about keeping, 269 with nothing said about slack and 461 asking for nothing a kitchen lacks
+   * cost the file nothing at all — JSON.stringify drops an undefined.
    */
-  it('gives every recipe the same twelve keys, and the optional four only where earned', () => {
+  it('gives every recipe the same twelve keys, and the optional eight only where earned', () => {
     const always = [
       'slug', 'title', 'counters', 'find',
       'elapsedMinutes', 'handsOnMinutes', 'longestHandsOnMinutes', 'washingUpCount', 'evidence',
       'writtenServings', 'waitMinutes', 'untimedCount',
     ].sort();
-    const sometimes = ['capacityServings', 'vessel', 'scaled', 'keepsText', 'keepsCharacter'];
+    const sometimes = [
+      'capacityServings', 'vessel', 'scaled', 'keepsText', 'keepsCharacter',
+      'slack', 'slackReason', 'needs',
+    ];
     const wrong = index.filter((i) => {
       const keys = Object.keys(i);
       return (
@@ -223,6 +231,69 @@ describe('what is in the sink', () => {
       (recipe) => item(recipe.slug).washingUpCount !== (recipe.washingUp?.count ?? null),
     );
     expect(wrong.map((r) => r.slug)).toEqual([]);
+  });
+});
+
+/*
+ * The two things the author wrote that used to stop at the recipe page.
+ *
+ * Both are carried verbatim, and the point of testing them at this boundary rather than in
+ * asks.ts is the word verbatim: asks.ts holds the rule, and this holds the endpoint to shipping
+ * the collection's own answers instead of a second opinion about them.
+ */
+describe('what the author said', () => {
+  it('carries the level and the reason together, on all 416 that speak, and neither otherwise', () => {
+    const spoken = all.filter((recipe) => recipe.slack);
+    expect(spoken).toHaveLength(416);
+    const wrong = all.filter((recipe) => {
+      const entry = item(recipe.slug);
+      return recipe.slack
+        ? entry.slack !== recipe.slack.level || entry.slackReason !== recipe.slack.reason
+        : 'slack' in entry || 'slackReason' in entry;
+    });
+    expect(wrong.map((recipe) => recipe.slug)).toEqual([]);
+  });
+
+  /*
+   * A level with nothing after it is not a reading — slack.ts spends a paragraph on it and this
+   * is the endpoint agreeing. Half a field is worse than none, because the half that survives is
+   * the vibe and the half that is lost is the value.
+   */
+  it('never ships a level without its reason', () => {
+    const half = index.filter((entry) => Boolean(entry.slack) !== Boolean(entry.slackReason));
+    expect(half.map((entry) => entry.slug)).toEqual([]);
+    expect(index.filter((entry) => entry.slackReason === '')).toEqual([]);
+  });
+
+  it('carries exactly the equipment asks.ts names, on 224 recipes, absent rather than empty', () => {
+    const wrong = all.filter((recipe) => {
+      const expected = needsOf(recipe.cookware);
+      const got = item(recipe.slug).needs;
+      return expected ? String(got) !== String(expected) : got !== undefined;
+    });
+    expect(wrong.map((recipe) => recipe.slug)).toEqual([]);
+    expect(index.filter((entry) => entry.needs)).toHaveLength(224);
+    expect(index.filter((entry) => entry.needs?.length === 0)).toEqual([]);
+  });
+
+  it('draws a correct entry for a recipe that said neither', () => {
+    // conchas names no cookware and no slack; both keys are simply not there.
+    const quiet = item('conchas');
+    expect('slack' in quiet).toBe(false);
+    expect('needs' in quiet).toBe(false);
+    expect(quiet.title).toBe(all.find((r) => r.slug === 'conchas')!.title);
+
+    // bagels named no cookware but did say what goes wrong; mashed-potatoes is the other way.
+    expect(item('bagels').needs).toBeUndefined();
+    expect(item('bagels').slackReason).toBe(all.find((r) => r.slug === 'bagels')!.slack!.reason);
+    expect(item('mashed-potatoes').slack).toBeUndefined();
+    expect(item('mashed-potatoes').needs).toEqual(['ricer']);
+  });
+
+  it('names what a reader would be stopped by, in the author’s words', () => {
+    expect(item('maamoul').needs).toEqual(['food processor', 'maamoul mould']);
+    expect(item('french-vanilla-ice-cream').needs).toEqual(['ice cream maker']);
+    expect(item('pad-thai').needs).toContain('wok');
   });
 });
 

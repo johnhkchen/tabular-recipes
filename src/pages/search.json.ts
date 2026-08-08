@@ -24,8 +24,71 @@
  * `handsOnMinutes` is scaling.md §2's whole model wherever no capacity is declared, and `scaled`
  * carries costOf()'s own answers where one is. **Nothing here computes a cost**; it asks
  * src/lib/scaling.ts and writes down what it said.
+ *
+ * ---- and it now carries the two things the reader was choosing without ----
+ *
+ * `slack` was written on 416 files and reached only the recipe page; `cookware` was written on
+ * 588 and reached nowhere. You only get to a recipe page by having already chosen, so the
+ * sentence that would have changed the choice arrived after it. Neither becomes a dial — a
+ * control could only gate on the level, which strips the reason — so what was missing was never
+ * a knob. It was a sentence on the card.
+ *
+ * THE SHAPE, AND WHAT IT COST. Measured on the built endpoint at c6c18c1, 685 recipes. Both
+ * figures come off ONE build — the after file as it ships, and the same file with these three
+ * keys deleted — because two builds minutes apart are two different corpora while T-016-01 is
+ * re-reading slack lines, and a before that moved is not a before:
+ *
+ *     npm run build:isolated
+ *     wc -c search.json ; gzip -9nc search.json | wc -c
+ *
+ *     before   345,506 raw   70,015 gzipped
+ *     after    413,910 raw   93,209 gzipped     (+68,404 raw, +19.8%; +23,194 gzip, +33.1%)
+ *
+ * Three shapes were possible and this is the expensive one: the whole reason, on every recipe
+ * that has one. The other two were measured and rejected.
+ *
+ *   - SHIP THE LEVEL, FETCH THE REASON. +2,067 gzipped instead of +23,194, and it puts a fetch
+ *     back on a page whose whole design is that one request answers everything it can be asked.
+ *     Sixty cards means sixty requests or a second bulk file, and in the window between the card
+ *     drawing and the reason landing the card says "Narrow" and nothing else — which is the vibe
+ *     src/lib/slack.ts refuses to record, just briefly.
+ *   - SHIP THE REASON ONLY WHERE IT CHANGES A DECISION. +17,446 gzipped: it buys 23% back by
+ *     hiding the 115 `forgiving` sentences. It cannot justify that. "An extra hour in the pot
+ *     changes little" is the sentence that tells a tired person they can start this and answer
+ *     the door, and a rule keyed on the level word would also bake today's `narrow` drift into
+ *     the transport layer while T-016-01 is re-reading it.
+ *
+ * ON THE 47 KB ABOVE. The reason text is 48,277 bytes — the same order as the 47 KB this header
+ * says was removed — but it is honest to say that the payload grew by 68,404, not 48,277: the
+ * level word and two key names ride along on 416 entries. What makes it the better trade anyway
+ * is where it rides. That 47 KB was on 241 cards on EVERY visit, searched or not; this is on a
+ * file fetched on the first keystroke, so a reader who never searches pays nothing.
+ *
+ * The level and the reason are two keys rather than one packed string. Packing saves ~7,500 raw
+ * and ~300 gzipped — gzip already eats 416 repetitions of a key name — and would hand the browser
+ * a line readSlack() has already parsed. Same rule as the costs above: write down what the module
+ * said, do not make the page work it out again.
+ *
+ * WHICH EQUIPMENT IS WORTH NAMING, because a card that prints every #cookware{} prints noise.
+ * The rule, and the vocabulary it reads from, are src/components/asks.ts:
+ *
+ *     The card names everything a recipe asks for that a KITCHEN DOES NOT COME WITH — and that
+ *     list of ordinary things is what is written down, so anything the list has never seen is
+ *     named rather than dropped. Sizes and materials are not equipment. A thing whose name is a
+ *     container with something in front of it (a `ramen bowl`) is that container.
+ *
+ * WHERE THE BOUNDARY SITS: the Dutch oven, 40 files, the most-named thing in the collection a
+ * kitchen plausibly lacks — EXCLUDED, because the same recipes also say `heavy pot` (15 files)
+ * for the same job, so naming it would print a purchase the recipe does not require. Alongside
+ * it: a `loaf tin` is out and a `springform pan` is in, because the shape is the dish; a bare
+ * `grill` is out (on thick-toast it is the thing in the oven) and a `charcoal grill` is in.
+ *
+ * That leaves 52 of the collection's 152 cookware strings and a line on 224 of 685 recipes, a
+ * median of one item. `oven` (112), `skillet` (90) and `saucepan` (75) are dropped: nobody needs
+ * telling a recipe uses a pan. The reader who is stopped is the one without a maamoul mould.
  */
 import recipes from '../generated/recipes.json';
+import { needsOf } from '../components/asks.ts';
 import { TARGETS } from '../components/situation.ts';
 import { buildSchedule, handsOnEvidence } from '../lib/schedule.ts';
 import { type Cost, costOf, servingsOf } from '../lib/scaling.ts';
@@ -132,6 +195,21 @@ export function GET() {
          */
         keepsText: recipe.keeps?.text,
         keepsCharacter: recipe.keeps?.character,
+        /*
+         * How much room the recipe leaves you, and what goes wrong when you run out — the
+         * author's own two halves, never one without the other. The level travels with the
+         * reason for the same argument keeps.ts makes about a bare duration: a level on its own
+         * is a shelf life, and a card printing one would ship the very form slack.ts refuses.
+         * Absent on 269 files, which is an honest answer and costs the payload nothing.
+         */
+        slack: recipe.slack?.level,
+        slackReason: recipe.slack?.reason,
+        /*
+         * What this asks for that a kitchen might not have, in the author's own words and at the
+         * boundary the header states. Nothing is derived: this filters the recipe's own
+         * `#cookware{}` list and prints what survives. Absent on 461 files.
+         */
+        needs: needsOf(recipe.cookware),
         /** Operations the recipe never timed. Every figure above is a floor by exactly this much. */
         untimedCount: schedule.untimedCount,
       };
