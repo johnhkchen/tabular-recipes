@@ -510,6 +510,37 @@ sweep, because a hung run costs everything and yields nothing. It is recorded he
 on because adding a fourth defect to a ticket already planned around three is a scoping decision,
 and it is the operator's to make.
 
+### Three things the sweep does not check, or holds oddly
+
+**Found by T-015-03 while making the sweep cheaper, and recorded rather than fixed.** That ticket
+changed what the checking *costs* and left what it *says* exactly where it was — its verdicts are
+identical before and after, diffed on the full output of both sweeps. Each of the three below would
+change a verdict, and a run that moves both numbers at once can prove neither.
+
+- **`/list/` has never been checked for sideways scroll in the state a reader sees it in.** The page
+  is its empty state until a plan is in `localStorage`, so `check-touch.mjs` seeds one
+  (`:99-102`) and loads the page again before probing it (`:238-245`). **`check-overflow.mjs` has no
+  seed, no `localStorage` and no `/list` case anywhere in it.** So the busiest page on the site — the
+  one that draws every ingredient of every recipe in a plan — is swept empty by the gate that asks
+  whether anything scrolls sideways, and has been since S-004. Closing it means teaching
+  `check-overflow` the same seed-and-reload, and nobody knows yet what the full page reports.
+- **`CHROME_BIN` must be a literal path, and a bare name fails as though Chrome were missing.**
+  `browser.mjs:24` reads the variable straight into `CHROME`, and both checkers gate on
+  `existsSync(CHROME)` (`check-overflow.mjs:96`, `check-touch.mjs:195`). `CHROME_BIN=chromium` is a
+  perfectly good `spawn()` target — `spawn` searches `PATH` — but it never reaches `spawn`: the gate
+  exits 2 with *"No browser at chromium"*, which reads like a missing install rather than a name
+  that was never resolved. **T-015-04 puts these sweeps on a CI runner**, where the browser's path
+  is whatever that runner installed, so this is the ticket that will meet it. Same function, one
+  line down: the `mkdtemp` profile at `:118` is never removed, so every launch leaves a `b28-shot-*`
+  directory behind in `$TMPDIR`.
+- **The 768px pass measures a viewport no desktop user has.** `--hide-scrollbars` at
+  `browser.mjs:128` applies at every width. At 375px and 390px that is right — a phone's overlay
+  scrollbar takes no layout width — but a desktop browser reserves real width for one, so the pass
+  that proves the pinned column does not leak above 44rem is looking at a window about 15px wider
+  than the one it stands for. Nothing on the board is known to turn on those 15px. Recorded because
+  the next person to widen a desktop breakpoint should know the sweep is not measuring what they
+  are.
+
 ## Recorded and closed
 
 Two entries S-009 finished with, and three more the whole-season read found already closed. They are
