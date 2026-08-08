@@ -484,13 +484,13 @@ rather than a global one.
 | | attempts | completions | outcome |
 | --- | --: | --: | --- |
 | `npm run verify:mobile:isolated` | **1** | **1** | 178.15s, **exit 0**, 2,130 page views per sweep — *while the shared `dist/` was deliberately rebuilt twice underneath it* |
-| `npm run verify:mobile` | **4** | **0** | exit **2** every time, at 126.10s, 31.21s, 10.96s and 8.90s — `dist/ changed while this was reading it` |
+| `npm run verify:mobile` | **14** | **0** | exit **2** every time — `dist/ changed while this was reading it`. Longest survivor 156.20s, shortest 7.42s |
 
 The isolated run's two interfering builds are on the clock rather than asserted: `dist/index.html`
 moved at 14:54:58 and 14:55:31, both inside the sweep's 14:54:11 – 14:57:09 window, and no guard
 line appears anywhere in its 792-line log.
 
-**The four `verify:mobile` aborts were not this ticket's doing and not a defect.** The guard is
+**The fourteen `verify:mobile` aborts were not this ticket's doing and not a defect.** The guard is
 right: a build that moves under a sweep makes the result meaningless in either direction. Since
 T-015-03 asks the guard every hundred pages the answer now arrives in seconds instead of at the
 end, which is why the aborts get faster down the column. **What the pair shows is that on a
