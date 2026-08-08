@@ -480,6 +480,36 @@ writing features* for hand-off or rotation, which are feedable today.
 | **The Air Fryer & the Pot is 21, four short of 25** — six ranked pressure dishes unwritten, and seekh kabab writable now the drawer is settled. **None of them needs a bar to move** | T-008-05 §4.1 | Four recipes, and the gate is not the obstacle — moving a bar to reach 25 would be counting differently rather than stocking the shelf |
 | **The holiday occasion opens after five recipes**; the dumpling party should not open, and its blocker is annotation rather than food. There is still no mooncake recipe | T-013-03 §7, T-013-01 | Five named dishes have to exist first. The dumpling party is in the band above instead, because annotation is a decision and not a shopping list |
 
+## What the checking costs, and what this season is not going to do about it
+
+Measured by T-015-01 on 7 August 2026 against 685 recipes and 710 built pages. The figures, the
+machine and the load average they were taken under are in
+[what-the-checks-cost.md](../knowledge/what-the-checks-cost.md); this section is only the levers
+that were looked at and **will not be pulled this season**. Each carries what it could not possibly
+beat — a measured ceiling, or the word *unmeasured* where nobody measured it. **A saving nobody
+measured is not a saving**, so no entry here states an estimate as a figure.
+
+| lever | ceiling | why it is not being attempted |
+| --- | --- | --- |
+| **Run only the tests a change can affect** — `vitest --changed`, `vitest related` | the whole `vitest` stage: **3.92s cold, 4.52s warm**, inside a **6.55s** gate | **It produces a false green, and that was reproduced rather than argued.** In a scratch clone with one timer broken, `vitest run src/lib/collection.test.ts` exits 1 while `vitest run --changed` prints `No test files found` and exits 0. All 685 `.cook` files sit outside the module graph; the one edge that selects correctly, `src/generated/recipes.json`, is gitignored at `.gitignore:5`, so git can never report it as changed. A gate that passes on a broken tree is worse than a slow one, and there are under five seconds on the table either way |
+| **Delete the settle loop rather than reorder it** | **519.17s** across the pair — 4,263 counted loads at a measured ~121.8 ms each | T-015-03 owns the reordering, and a deletion is a different claim. The loop exists because an `Emulation.setDeviceMetricsOverride` issued during a navigation is silently dropped, after which the page measures itself at Chrome's 980px fallback. Reordering so the check runs before the first sleep keeps that guarantee; removing the sleep does not. **The measured sleep total is a ceiling on T-015-03, not a prediction of it** |
+| **Sweep several pages at once** — more tabs, more browsers, or more processes | **unmeasured** | `browser.mjs` holds one attached target and one page handle, and both checkers keep per-run state against it — `check-touch`'s `seeded` flag and its shared `already` fault set. This is a rewrite of the page model, not a flag, and nobody has measured what a second tab actually buys on a ten-core machine already running other agents |
+| **Sweep a sample of pages instead of all of them** | arithmetic on the load count, up to **4,263** loads | A sampled gate answers a different question. `cornbread-dressing` sits exactly 1px past the edge at 375px, and whether a recipe lands at 0, 1 or 2px is a function of the longest string in each cell rather than of its template — so the pages a sample omits are precisely the ones whose faults are unguessable. That is cheaper by being weaker, which is not the same as cheaper |
+| **Cache a sweep result per built page**, so unchanged pages are skipped | **unmeasured** | It needs a per-page identity the build does not emit. `astro build` writes `dist/**/index.html` with no content hash, and every page shares `_astro/*` assets whose change invalidates all of them at once. Working out what fraction of pages are genuinely unchanged between two builds is itself the unmeasured part |
+| **Shorten the sleep instead of reordering it** — 40ms, 60ms | **unmeasured**, and measuring it is not this ticket's job | Every page settled on its **first** attempt across all 2,133 loads of one complete instrumented sweep, and 1,462 of another, so nothing observed here says what a shorter sleep would cost in retries. Naming a number that has never been run is the thing this season's conventions forbid |
+
+**And one defect nobody has costed, which is not a lever but belongs here.** `Cdp.send`
+(`scripts/browser.mjs:182-188`) has no timeout, and nothing watches the socket for `close` after the
+opening handshake — so a CDP socket that goes away mid-run leaves every pending call permanently
+unsettled, and the process drops to 0% CPU and never exits. **Three of nine full sweep attempts
+completed**; the rest went silent and had to be killed. An instrumented run pins it exactly: at the
+kill its tally read `gos: 1463, sleeps: 1463, settleChecks: 1462`, so the `clientWidth` read on load
+1,463 never returned. **T-015-03's scope as written covers the 120ms sleep, the leaked
+`Page.loadEventFired` listener and the late build-moved check — not this.** Its ceiling is the whole
+sweep, because a hung run costs everything and yields nothing. It is recorded here rather than acted
+on because adding a fourth defect to a ticket already planned around three is a scoping decision,
+and it is the operator's to make.
+
 ## Recorded and closed
 
 Two entries S-009 finished with, and three more the whole-season read found already closed. They are
