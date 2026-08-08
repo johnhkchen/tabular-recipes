@@ -140,14 +140,14 @@ neither answer.
 
 The controlled comparison is in the collection already. **`saba-shioyaki`** — the same fish under a
 broiler, nobody's timer, your eyes — reads *"the gap between done and dry under a broiler is about
-a minute wide."* One is `narrow` and the other is `unforgiving` today, and after §4 they should
-agree, because **the fish does not know what it is under.** What differs between those two files is
+a minute wide."* It was `unforgiving` while the basket version was `narrow`; **both read `narrow`
+now, because the fish does not know what it is under.** What differs between those two files is
 `needs you`, and `needs you` is a different figure.
 
-Where the basket genuinely does change the answer, it changes it through width and not through
+Where the basket genuinely does change the answer, it changes it through cost and not through
 vigilance: **`air-fryer-chips`** — *"best in the first five minutes and merely good after
-fifteen"* — is a ten-minute-wide window written under the word `narrow`. Question 1 answers that
-one on its own.
+fifteen"* — was ten minutes of room written under the word `narrow`, and it reads `forgiving` now.
+Question 1 answers that one on its own.
 
 And the block that actually was over-`narrow` is not the appliance shelf at all. It is the spice
 pan — 18 of the 21 files in *Spice Blends & Marinades*, `garam-masala` among them — which is the
