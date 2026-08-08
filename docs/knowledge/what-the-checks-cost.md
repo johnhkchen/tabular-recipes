@@ -385,3 +385,119 @@ Four things are stable enough to plan against elsewhere:
 
 What does not travel: every wall-clock figure in §2, and the per-load cost, which is dominated by
 Chrome's navigation time and by whatever else the machine is doing.
+
+---
+
+## 11. What the cheap gate costs, and what it cannot see
+
+Added by T-015-02. §1–§10 are T-015-01's and nothing in them has been edited.
+
+**`npm run verify:quick` is 2.9 seconds.** It is the gate to run in the middle of an edit, and it
+exists because until now there were only two gates and the cheaper of them was still a whole
+`verify`. Thirty-nine tickets reach for `npm run verify` because it is the only name there is.
+
+```
+npm run verify:quick -- src/lib/layout.test.ts src/styles/breakpoints.test.ts
+```
+
+### The measurement
+
+Three consecutive runs, each timed as its own command with `$?` read on the next line, one-minute
+load recorded before and after. Raw runs in `docs/active/work/T-015-02/measurements.md`.
+
+| run | wall | exit | load |
+| --- | ---: | ---: | ---: |
+| first run into a build directory that does not exist yet | 3.26s | 0 | 11.84 |
+| 1 | **2.85s** | 0 | 11.37 |
+| 2 | **2.90s** | 0 | 11.42 |
+| 3 | **2.94s** | 0 | 11.42 |
+| with no suites named — all 21 files | 6.07 – 6.74s | 0 | 9.6 – 11.4 |
+
+**Nothing is over the five-second budget, with 2.1 seconds to spare.** And the load is the point:
+these were taken at **9.6 – 12.4**, where §2's figures were taken at 1.17 – 4.69. Four Lisa panes
+were working and two were sweeping. **A quiet machine gets better numbers than these, not worse.**
+
+Where the 2.90s goes, each stage timed on its own:
+
+| stage | wall |
+| --- | ---: |
+| `npm run build:isolated` | **1.74s** — 60% of the gate |
+| `vitest run`, two named suites | 1.18s |
+| `vitest run`, all 21 files | 5.58s |
+| `check-recipes.mjs`, all 685 files — the worst case, and a quiet tree skips it | 0.39s |
+
+Stages sum to 2.92s against a 2.90s pipeline. §2's stages summed 1.36s *above* its pipeline
+because that harness went through `npx`; this one calls the binaries the script calls.
+
+**Naming your suites is the whole saving** — 1.18s against 5.58s. Forget the argument and you get
+all 21 and about 6.3 seconds. That is the deliberate direction: the default is more checking, not
+less.
+
+### It fails on real faults, and it is scoped, and both were shown
+
+In a `git clone --local` with `node_modules` symlinked, so the shared branch was never held broken:
+
+| broken | command | exit |
+| --- | --- | ---: |
+| nothing (control) | `verify:quick -- src/lib/layout.test.ts` | **0** |
+| `avgolemono.cook`, `>> servings` deleted | same | **1** — `1 of 1 file(s) would not draw a table` |
+| a new, **untracked** `.cook` with no metadata | same | **1** |
+| a failing `it()` in `layout.test.ts` | `verify:quick -- src/lib/layout.test.ts` | **1** |
+| the same break, **a different suite named** | `verify:quick -- src/lib/time.test.ts` | **0** |
+| the same break, **no suite named** | `verify:quick` | **1** |
+
+Two of those rows are warnings rather than reassurances. **Name the wrong suite and the gate is
+green on a broken tree** — that is what scoping *means*, and it is why `npm run verify` still gates
+the merge. And the untracked row is why the scoping is two git commands: `git diff` alone prints
+nothing for a brand-new recipe, so a gate scoped off it would exit 0 on the file most likely to be
+broken.
+
+### What it cannot see
+
+Four things, written here and in `package.json`'s `//verify:quick — what it cannot see` key, which
+`npm run` prints:
+
+1. **Cross-recipe invariants** — slug uniqueness, `pairs-with` resolution and mutualisation, dish
+   and kit variants, counter inheritance. They live in `parse-recipes.mjs`, and
+   `parse-recipes.mjs:106-113` says why: it is the only thing that sees the whole collection at
+   once. The cheap gate does not run it, because it writes the shared 4.2 MB
+   `src/generated/recipes.json` and because mid-story those invariants are answering for peers'
+   half-finished edits, not yours — `T-001-07/progress.md:93`.
+2. **Whether a `.cook` edit changed what the site renders.** `check-recipes` reads your edit off
+   disk; `astro` and `vitest` read `src/generated/recipes.json`, so they do not see it until you
+   run `npm run recipes`.
+3. **`check-menus`** — a slug listed on a counter that prints on no page. 0.04s, and
+   `check-menus.mjs:25` hardcodes `dist/menu` and parses no argv, so it cannot read an isolated
+   build at all. **A ticket that owns `src/data/counters.json` keeps running `npm run verify`.**
+4. **Anything only a rendered page shows** — sideways scroll, 44px tap targets, the sticky column.
+
+## 12. Building where nobody else is writing
+
+`npm run build:isolated` and `npm run verify:mobile:isolated` build into
+`node_modules/.cache/tabular-recipes/dist-$LISA_TICKET_ID` instead of the shared `dist/`. No script
+under `scripts/` changed to make this possible: `astro build` already took `--outDir`, both sweeps
+already took `--root`, and `browser.mjs`'s `watchBuild` already watched **the root it was handed**
+rather than a global one.
+
+**The contrast, measured the same afternoon on the same tree, is the argument.**
+
+| | attempts | completions | outcome |
+| --- | --: | --: | --- |
+| `npm run verify:mobile:isolated` | **1** | **1** | 178.15s, **exit 0**, 2,130 page views per sweep — *while the shared `dist/` was deliberately rebuilt twice underneath it* |
+| `npm run verify:mobile` | **4** | **0** | exit **2** every time, at 126.10s, 31.21s, 10.96s and 8.90s — `dist/ changed while this was reading it` |
+
+The isolated run's two interfering builds are on the clock rather than asserted: `dist/index.html`
+moved at 14:54:58 and 14:55:31, both inside the sweep's 14:54:11 – 14:57:09 window, and no guard
+line appears anywhere in its 792-line log.
+
+**The four `verify:mobile` aborts were not this ticket's doing and not a defect.** The guard is
+right: a build that moves under a sweep makes the result meaningless in either direction. Since
+T-015-03 asks the guard every hundred pages the answer now arrives in seconds instead of at the
+end, which is why the aborts get faster down the column. **What the pair shows is that on a
+four-agent board the shared `dist/` cannot be swept at all, and a private one can.**
+
+**`npm run verify:mobile` is unchanged and stays the pre-merge run.** It has to sweep the `./dist`
+that `wrangler.jsonc` actually serves; a scratch copy would only prove the scratch copy. What
+changed is that nobody has to hold the whole board still to get an answer mid-story —
+`T-014-03/progress.md:172` recorded eighteen minutes of deliberate idling waiting for a peer, and
+that is the wait this replaces.
