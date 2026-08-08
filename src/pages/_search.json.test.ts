@@ -222,8 +222,22 @@ describe('what is in the sink', () => {
     expect(item('beef-bourguignon').washingUpCount).toBe(3);
   });
 
+  /*
+   * The subject is taken from the collection rather than named, and that is not fussiness. This
+   * read `blondies` until dcd8ac6 gave blondies a sink line, and then it failed — not because the
+   * endpoint was wrong but because a recipe had been read. T-016-02 is annotating 508 files and
+   * its own path list is recipes/, docs/gaps/filter.md and its work directory, so it cannot reach
+   * this file to move the slug on; naming a different one here just relocates the same failure.
+   *
+   * What is being asserted is a fact about the endpoint — a recipe nobody has read carries null
+   * and not zero — so it asks the collection which recipe that is today. The real-zero case above
+   * stays named, because memphis-dry-rub genuinely washes nothing and that is a fact about the
+   * recipe rather than about how far anyone has got.
+   */
   it('carries null — not zero — for a recipe that never declared one', () => {
-    expect(item('blondies').washingUpCount).toBeNull();
+    const unread = all.find((recipe) => !recipe.washingUp);
+    expect(unread, 'every recipe now declares a sink line — name one that does not').toBeDefined();
+    expect(item(unread!.slug).washingUpCount).toBeNull();
   });
 
   it('agrees with every declaration in the collection', () => {
