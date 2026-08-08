@@ -108,6 +108,13 @@ twenty timer names `src/lib/time.ts` does not know. It ends with the five things
 ranked. Like [soup-pot.md](soup-pot.md) it is a file in this directory that is not a counter page, so
 `node scripts/menu-sections.mjs` has no counter to match it to and it carries no `## What it has` block.
 
+**[slack-and-keeps.md](slack-and-keeps.md) is what the slack re-read found and did not fix.** After
+`docs/knowledge/slack.md` was written and all 416 annotated recipes were read against it, two things
+were left standing on purpose: a large group of `narrow` lines that are cooking instructions rather
+than readings of a window, and 33 reasons answering `keeps` from inside the `slack` field. Neither is
+a case for a fourth level, and it says why. Like the two above it is not a counter page and carries
+no `## What it has` block.
+
 ## The tally
 
 Counts of *assignments*, so a recipe at two counters is counted twice. "Only here" is how many of a

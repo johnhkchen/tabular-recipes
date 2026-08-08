@@ -20,16 +20,30 @@ everything below:
 Ask them in this order. The order is the standard; asking them in the other order is how the
 collection ended up with `narrow` on half of everything that speaks.
 
-> **1. At the moment that decides this dish, how much room is there?**
-> Enough that being late barely registers → **`forgiving`**, and stop.
+> **1. At the moment that decides this dish, is being late cheap?**
+> Because the window is wide, or because what it costs is small → **`forgiving`**, and stop.
 >
 > **2. If not — past the edge, do you still put it on the table?**
 > You serve it, apologising → **`narrow`**.
 > You make it again, or you would not serve it at all → **`unforgiving`**.
 
-Question 1 is about **width**. Question 2 is about **consequence**. Neither one can do the other's
+Question 1 is about **cost**. Question 2 is about **consequence**. Neither one can do the other's
 job: `creme-anglaise` and `carne-asada` both have a window about a minute wide, and one is a
 scrambled sauce you pour down the sink and one is a chewy taco you eat.
+
+Two corollaries fall out of question 1, and both were needed to read the collection:
+
+**A floor is not a window.** When the only way to get it wrong is to stop early, and more time
+costs nothing, the recipe is `forgiving` — that is *late costs little*, exactly. `smoked-brisket`
+— *"203°F and a probe that slides through the flat, not the clock"* — has no upper edge at all, and
+neither does `black-eyed-peas`: *"a bean still firm wants more time, not more heat."* Both read as
+tight and neither is.
+
+**A component is judged by whether you would build on it.** A spice jar, a tare, a paste or a stock
+never reaches the table, so question 2 asks the equivalent question: would you cook the next dish
+out of this jar? `garam-masala` with one scorched seed is `unforgiving` — the jar is thrown out —
+where `chili-con-carne` with the same scorch is `narrow`, because that pot is dinner tonight and it
+gets eaten.
 
 ## Contents
 
