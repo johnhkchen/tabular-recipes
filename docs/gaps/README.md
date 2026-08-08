@@ -600,6 +600,46 @@ Recorded, not built. The measured facts that make it worth doing are above; the 
 neither half is small, and inventing a workaround for the second under time pressure would have been
 worse than writing this down.
 
+### The search cross-product costs 299ms and saving it would save nothing
+
+**Recorded by T-015-06, which was told to record it and not touch it, and which measured why that
+instruction is right.**
+
+`src/pages/_search.json.test.ts:329` — `it('answers every possible query word exactly as the
+undeduplicated string did')` — builds the vocabulary of every distinct token in the collection,
+asserts there are over 2,000 of them, and then checks `before.includes(word) === after.includes(word)`
+for **every word against every one of the 685 recipes**. *(The T-015-06 ticket cites this at
+`:244`; that line number is stale — the test is at `:329` as of this writing.)*
+
+| measured, three runs, the file run alone | |
+| --- | --- |
+| the cross-product test itself | **299 / 303 / 298 ms** |
+| `_search.json.test.ts` as a whole, inside the suite | **588 ms** |
+| the suite's two longest files | `step-labels.test.ts` **1,003 ms**, `step-refs.test.ts` **982 ms** |
+
+**The ceiling is zero.** A test suite's wall clock cannot fall below its slowest single file, and
+`_search.json.test.ts` is fourth. Delete the cross-product outright — not sample it, delete it —
+and the file drops to roughly 290ms, still 700ms clear of the floor. **Nothing is recovered.** This
+was less obvious before T-015-06 ran: `scaling.test.ts` was the longest file at 1,174ms and the
+gap was narrower. Making it faster moved `_search.json.test.ts` *up* the list without making it
+worth touching.
+
+**And the trade is bad on its own terms.** The test guards a real deduplication regression, and it
+guards it by exhaustion: the contract `index.astro` relies on is that a query word's answer cannot
+depend on order or repetition, and the only way to assert that for *every possible query word* is
+to try every possible query word. A sample would answer a different question — *no counterexample
+was found in the sample* rather than *there is no counterexample* — which is trading a proof for
+evidence in exchange for, measured above, nothing.
+
+**What would have to become true before reopening it.** `step-labels.test.ts` and
+`step-refs.test.ts` would both have to drop below `_search.json.test.ts`, and neither is available:
+`step-refs.test.ts:261` walks all 685 files through the real checker and its own comment calls it
+"a ratchet, not a repair." Only then would 299ms be on the critical path, and even then the right
+move would be to make the cross-product cheaper without weakening it — the inner check is a
+substring scan of a long string, run 685 × 2,000-odd times, and the same question could be asked
+of two word *sets* — rather than to sample it. **That is a rewrite of the assertion, and it has
+not been measured, so no figure for it is offered here.**
+
 ## Recorded and closed
 
 Two entries S-009 finished with, and three more the whole-season read found already closed. They are
