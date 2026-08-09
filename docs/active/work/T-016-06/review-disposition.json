@@ -1,0 +1,7 @@
+{
+  "disposition": "note",
+  "reason": null,
+  "criterion_quote": "Only `recipes/**`, `src/data/counters.json`, `docs/gaps/**` and `docs/active/work/T-016-06/**` are modified.",
+  "evidence_citation": "src/lib/dishes.test.ts",
+  "summary": "The test suite pins the collection census at 685 recipes in four files, so adding any recipe at all forces edits outside the four paths this criterion allows."
+}
