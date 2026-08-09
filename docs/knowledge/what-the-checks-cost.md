@@ -506,8 +506,8 @@ that is the wait this replaces.
 
 ## 13. What the same gates cost after S-015 — measured on 9 August 2026
 
-**Nothing above this line has been edited.** §1–§10 are T-015-01's survey of 7 August 2026, §11 is
-T-015-02's and §12 is T-015-04's, and all three are correct for the dates they carry. This section
+**Nothing above this line has been edited.** §1–§10 are T-015-01's survey of 7 August 2026 and
+§11–§12 are T-015-02's, and all of it is correct for the dates it carries. This section
 is a second measurement of the same commands on the same machine after T-015-02, T-015-03 and
 T-015-06 landed, and it sits below rather than over them for the reason `docs/gaps/filter.md` gives:
 a reader who arrives at an old figure has to be able to see it was true when it was taken.
@@ -533,13 +533,14 @@ sleep, and the sleep is no longer on the path a settled page takes.
 | Chrome | **151.0.7922.77**, the same binary `browser.mjs:23-24` defaults to |
 | One-minute load average across the timed stages | **1.65 – 12.01** |
 
-The same machine as §1, the same four versions, and **a busier machine than §1's 1.17 – 4.69**. The
+The same machine as §1, the same Node, Vitest and Chrome, and **a busier one than §1's
+1.17 – 4.69**. The
 one-minute average was read immediately before and immediately after every stage with
 `sysctl -n vm.loadavg` and both readings are in the raw table at §13.8, because §9 exists: S-015's
 figures were taken on a loaded laptop and lost to T-015-01's on exactly that ground, and the rule
 that settled it was *these win, because the load was recorded*.
 
-**What the load was.** A desktop Google Chrome with tabs, three other Claude panes on other
+**What the load was.** A desktop Google Chrome with tabs, other Claude panes working other
 repositories, and this measurement's own stages, which spend most of their wall clock inside a
 `pool: 'threads'` vitest or a headless Chrome. No other agent was working *this* repository: the
 board was on T-017-01 alone throughout, which is why the shared `dist/` could be swept at all — §12
@@ -688,7 +689,7 @@ Each established by running the counting command, not by copying the line the ti
 | tests | **1,293** in **24** files | `vitest` says `Test Files 24 passed (24)` / `Tests 1293 passed (1293)` |
 | menu slugs | **940** across 22 counters | `check-menus` says `22 counter(s): 940 slug(s) listed, 940 printed.` |
 | page loads, `check-overflow` | **2,334** | its own line, `2334 page views at 375px, 390px, 768px`, and an instrumented `go()` tally that agrees |
-| page loads, `check-touch` | **2,337** | `2334 page views` printed, plus one extra `/list/` load per width — counted, §13.6 |
+| page loads, `check-touch` | **2,337** | `2334 page views` printed, plus one extra `/list/` load per width — counted just below |
 | page loads across both sweeps | **4,671** | 2,334 + 2,337 |
 
 **Routes and pages are different numbers on purpose, and the gap is 58.** `routes()` emits one entry
