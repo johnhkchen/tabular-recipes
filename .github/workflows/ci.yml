@@ -47,8 +47,17 @@ jobs:
 
   sweep:
     runs-on: ubuntu-latest
-    # A hung Cdp.send has no timeout of its own (docs/gaps/README.md), so put one here rather
-    # than letting a stuck socket sit for GitHub's six-hour default.
+    # Kept, and no longer for the reason it was added. Cdp.send now has a timeout of its own —
+    # 10 seconds, 30 for a screenshot — and the CDP socket is watched for close and error for its
+    # whole life, so a browser that goes away ends the sweep in seconds with a sentence naming the
+    # call, the route and the page number (T-017-03; what-the-checks-cost.md §7's closing note).
+    #
+    # This stays because it bounds a different thing. That timeout bounds one message, not this
+    # job: a runner that stalls, a Chrome that answers every message but stops firing load events
+    # (8 seconds each over 2,334 loads is five hours), or anything stuck outside Cdp.send would
+    # still sit until GitHub's six-hour default. The sweep is minutes when it is well — 4,260 page
+    # views in 422s on this runner before T-017-02 halved the loads — so 30 minutes costs nothing
+    # it is not already worth.
     timeout-minutes: 30
     env:
       # scripts/browser.mjs:24 reads this straight into CHROME and both checkers gate on

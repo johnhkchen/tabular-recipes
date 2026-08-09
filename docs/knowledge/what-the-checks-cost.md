@@ -304,6 +304,43 @@ browser goes away in a way the client **notices**, the checker behaves correctly
 `Could not finish: {"code":-32001,…}` and prints the by-hand instructions. The hang is the case
 where nothing notices.
 
+### Closing note, 9 August 2026 — T-017-03: this is now an exit 2 with a sentence
+
+**Nothing above this line has been edited.** The nine attempts, the hang points, the instrumented
+tally and the `lsof` diagnosis are as they were taken on 7 August, and they are why the change
+below has the shape it has. What follows is what happens now instead of a hang.
+
+**Every `Cdp.send()` settles.** Four ways rather than one: a reply carrying its id, a CDP error
+carrying its id, the socket closing or erroring, or its own budget. And the socket is watched for
+`close` and `error` **for its whole life** rather than only during the opening handshake, so one
+lost socket rejects every pending send at once and refuses every later one without sending it —
+rather than leaving each to wait out a budget for a reply nothing is going to send.
+
+**The budget is 10 seconds, and 30 for `Page.captureScreenshot`, measured rather than picked.** Two
+full instrumented sweeps timed every send — 14,197 without `--shots` and 16,531 with — and the
+slowest legitimate call in either was **544.51 ms**, the one `Target.attachToTarget` that opens the
+page. `Runtime.evaluate` peaked at **34.02 ms** across 7,009 calls, `Page.navigate` at **18.00 ms**
+across 2,511, and `Page.captureScreenshot` at **201.01 ms** across 2,334 shots of the longest
+documents in the collection. Ten seconds is 18× the slowest call ever observed.
+
+**Reproduced against a real disappearance rather than a mock**, both runs on this ticket's own
+build, exit code read from the command:
+
+| what happened to the browser | before | after |
+| --- | --- | --- |
+| killed 20s into a sweep | **hung** — still running 90 seconds later, and killed from outside | **exit 2, 8.00s after the kill**: `Could not finish: Emulation.setDeviceMetricsOverride was not sent: the browser's DevTools socket errored — /nixtamalised-masa/ at 375px, page view 515 of 2334`, then `BY_HAND` |
+| frozen with `SIGSTOP`, socket left open | nothing could have ended it | **exit 2, 17.99s after the freeze**: `Could not finish: Emulation.setDeviceMetricsOverride did not answer within 10s — /muhammara/ at 375px, page view 501 of 2334` |
+
+The 8.00 seconds is not a new wait: it is `navigate`'s existing 8-second load fallback, which is
+what ends the gap between a `Page.navigate` reply and a load event that is never coming. It stays,
+for the reason this section already gives — a lost load event cannot hang a run.
+
+**What this does not do is say why the socket goes.** The question §7 asks — what took the
+connection away while Chrome was alive and answering HTTP — is still open, and there is no retry
+and no reconnect, because a reconnect turns a diagnosable failure into an intermittent one. What
+changed is the price of the answer: ten seconds and a sentence naming the call, the route and the
+page number, instead of an hour and nothing.
+
 ---
 
 ## 8. Running only the tests a change can affect does not work here
