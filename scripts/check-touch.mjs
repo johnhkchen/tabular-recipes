@@ -35,10 +35,15 @@
  * ---- what the third width costs, since somebody will ask ------------------
  *
  * A third of this run. 710 pages load again at 768px and each says one boolean:
- * `.cell--ingredient` must not compute to `position: sticky`. 685 of the 710 built pages carry a
- * table at all, so scoping the pass to those would save 25 loads — 1.2% — and would change the
+ * `.cell--ingredient` must not compute to `position: sticky`. 627 of the 710 built pages carry a
+ * table at all, so scoping the pass to those would save 83 loads — 11.7% — and would change the
  * page-view count this run prints, which is the one number a before-and-after comparison of this
  * script rests on. That is not a trade; T-015-03 measured it and kept the pass whole.
+ *
+ * It was 685 of 710 until T-016-04, which gave each dish one page and left the 58 `kit:` variants
+ * as forwarding addresses carrying no table. The page total did not move, so the saving grew from
+ * 1.2% to 11.7% and the reason for not taking it did not change: the count this run prints is
+ * what a comparison rests on.
  *
  * It is kept for what it buys, not out of habit: the pinned column is the one narrow-width
  * behaviour that would be invisible on a desktop if it leaked, because a leaked sticky column
