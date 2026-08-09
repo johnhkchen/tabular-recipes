@@ -11,11 +11,11 @@
  *   58 forwarding addresses. Every `kit:` variant used to be a whole second page of a dish
  *   already on the shelf, and those URLs were live before the merge: src/data/counters.json
  *   lists all 58, 38 recipes pair with one, and a reader may have one in a saved plan or a
- *   bookmark. So each keeps answering, with the canonical link, a refresh and a sentence
- *   naming where the dish went. It carries no table, no clock and no card: it is not a second
- *   page of the dish, it is where the dish's second page used to be. An edge 301 would be
- *   better and is a Cloudflare concern rather than a build one — docs/gaps/one-dish-one-page.md
- *   §3 says why it is not done here.
+ *   bookmark. So each keeps answering: the canonical link, one sentence naming where the dish
+ *   went, and a press that opens it. It carries no table, no clock and no card — it is not a
+ *   second page of the dish, it is where the dish's second page used to be. An edge 301 would
+ *   spare the press and is a Cloudflare concern rather than a build one;
+ *   docs/gaps/one-dish-one-page.md §3 says why it is not written here.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -82,10 +82,17 @@ const home = counterByName.get(recipe.counters[0]);
       title={`${recipe.title} — One Table`}
       blurb={`${recipe.title} is now one of the ways to read ${movedTo}.`}>
       {/*
-        Fragment and all. A reader who followed a bookmark to the Instant Pot version wants the
-        Instant Pot version, and the dish page opens on the vessel the fragment names.
+        Canonical, and no `refresh`.
+
+        A zero-delay meta refresh was the first draft and it was worse in two ways that matter.
+        It leaves the browser on one URL while the document is another, so `npm run verify:mobile`
+        measured the dish page and reported what it found under the retired address — a checker
+        that cannot say which page it is looking at is not a checker. And a refresh is the weakest
+        redirect there is: it is not a 301, it costs a round trip, and it is the reader's own
+        history it writes into. What replaces it is a signpost with the dish's name on it, which
+        is one press and never lies about where you are. The 301 belongs at the edge, and
+        docs/gaps/one-dish-one-page.md §3 says why it is not written here.
       */}
-      <meta http-equiv="refresh" content={`0; url=${url(moved)}`} slot="head" />
       <link rel="canonical" href={url(moved)} slot="head" />
 
       <nav class="crumbs">
@@ -99,8 +106,11 @@ const home = counterByName.get(recipe.counters[0]);
       </header>
 
       <p class="moved">
-        This is now one of the ways to read <a href={url(moved)}>{movedTo}</a> — same
-        recipe, same timers, same everything in the sink, on the dish's own page.
+        This is now one of the ways to read {movedTo} — same recipe, same timers, same
+        everything in the sink, on the dish's own page.
+      </p>
+      <p class="moved-go">
+        <a class="clay-button" href={url(moved)}>Open {movedTo}</a>
       </p>
     </Base>
   ) : (
@@ -133,8 +143,13 @@ const home = counterByName.get(recipe.counters[0]);
     font-size: 1.05rem;
     color: var(--clay-ink-soft);
   }
-  .moved a {
-    color: var(--clay-primary);
-    font-weight: 600;
+  .moved-go {
+    margin: 1.25rem 0 0;
+  }
+  /* A press a thumb can land on, at every width check-touch sweeps. */
+  .moved-go .clay-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
   }
 </style>
