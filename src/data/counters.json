@@ -788,14 +788,28 @@
           "items": [
             "pad-thai",
             "pad-see-ew",
-            "pad-kee-mao"
+            "pad-kee-mao",
+            "khao-soi"
           ]
         },
         {
           "title": "Rice",
           "items": [
             "coconut-rice",
-            "pad-krapow"
+            "pad-krapow",
+            "khao-pad"
+          ]
+        },
+        {
+          "title": "Dessert",
+          "items": [
+            "mango-sticky-rice"
+          ]
+        },
+        {
+          "title": "Drinks",
+          "items": [
+            "thai-iced-tea"
           ]
         },
         {

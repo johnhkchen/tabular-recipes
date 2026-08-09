@@ -1,13 +1,23 @@
 # Thai Kitchen — what is missing
 
-**21 recipes, every one of them only here.** The asymmetry the old header led with is closed: all four
-curry colours are written and so are all four pastes. There are four noodle dishes, two salads, two
-soups and the rice under them.
+**25 recipes, 19 of them only here.** The asymmetry the old header led with is closed: all four curry
+colours are written and so are all four pastes. There are five noodle dishes, two salads, two soups and
+the rice under them.
 
-What is missing is **the sweet end and the drinks**, and the two noodle dishes with a story — khao soi
-and rad naa. Three older files here still carry unnamed timers (`tom-kha-gai`, `coconut-rice`,
-`thai-green-curry`), and the collection still spells the same leaf two ways: `makrut lime` in the newer
-files, `kaffir lime` in `thai-green-curry`. Both were recorded by T-001-03 and neither is fixed.
+**The sweet end and the drinks are open.** That was this page's headline complaint and T-016-06 answered
+it: this board had no dessert and no drink at all, which is not a thin shelf but a missing course, and
+`mango-sticky-rice` and `thai-iced-tea` are the two every board in the reference prints. `khao-pad` is
+the fried rice — a rice section that held coconut rice and pad krapow and not the one dish on every
+board — and `khao-soi` is the northern bowl, the one noodle dish here with a story rather than a
+technique.
+
+**Rad naa was not written**, and it is the honest remainder of that pair: pad see-ew is already here on
+the same wide noodle, and a second dish on it is a fifth noodle rather than a course the board is
+missing.
+
+Three older files here still carry unnamed timers (`tom-kha-gai`, `coconut-rice`, `thai-green-curry`),
+and the collection still spells the same leaf two ways: `makrut lime` in the newer files, `kaffir lime`
+in `thai-green-curry`. Both were recorded by T-001-03 and neither is fixed.
 
 ---
 
@@ -19,9 +29,13 @@ files, `kaffir lime` in `thai-green-curry`. Both were recorded by T-001-03 and n
 
 **Curries by colour.** thai-green-curry · thai-red-curry · thai-yellow-curry · panang-curry · massaman-curry
 
-**Noodles.** pad-thai · pad-see-ew · pad-kee-mao
+**Noodles.** pad-thai · pad-see-ew · pad-kee-mao · khao-soi
 
-**Rice.** coconut-rice · pad-krapow
+**Rice.** coconut-rice · pad-krapow · khao-pad
+
+**Dessert.** mango-sticky-rice
+
+**Drinks.** thai-iced-tea
 
 **The shelf.** thai-red-curry-paste · thai-green-curry-paste · thai-yellow-curry-paste · panang-curry-paste · massaman-curry-paste · pad-thai-sauce
 
@@ -31,33 +45,30 @@ files, `kaffir lime` in `thai-green-curry`. Both were recorded by T-001-03 and n
 
 ## What it is missing
 
-1. **Khao pad** — Thai fried rice. coconut-rice is here; the fried one is on every board.
+1. **Curry puffs**, **tod mun pla** (fish cakes), **satay with peanut sauce**, **fresh spring rolls**,
+    **fried spring rolls**, **chicken wings** — the entire appetiser list, and now the largest hole
+    left on this board.
 
-2. **Curry puffs**, **tod mun pla** (fish cakes), **satay with peanut sauce**, **fresh spring rolls**,
-    **fried spring rolls**, **chicken wings** — the entire appetiser list.
+2. **Rad naa** — the same wide noodles charred first then flooded with pale gravy. Deliberately not
+    written by T-016-06: `pad-see-ew` is already that noodle, and this board needed courses rather
+    than a fifth plate of them.
 
-3. **Khao soi** — northern coconut curry noodles with crisp noodles on top and pickled mustard green.
+3. **Kai jeow** — the puffed, crisp-edged Thai omelette over rice.
 
-4. **Rad naa** — the same wide noodles charred first then flooded with pale gravy.
+4. **Yum woon sen** — glass noodle salad.
 
-5. **Mango sticky rice** — the dessert, on every board.
+5. **Prik king** — the dry red-curry-paste stir-fry with green beans.
 
-6. **Thai iced tea** (cha yen) — the drink. `ca-phe-sua-da` is the same shape at another counter.
+6. **Guay tiew nam** — rice noodle soup, and *guay tiew reua* (boat noodles) beside it.
 
-7. **Kai jeow** — the puffed, crisp-edged Thai omelette over rice.
-
-8. **Yum woon sen** — glass noodle salad.
-
-9. **Prik king** — the dry red-curry-paste stir-fry with green beans.
-
-10. **Guay tiew nam** — rice noodle soup, and *guay tiew reua* (boat noodles) beside it.
-
-11. **SF garlic noodles** — a San Francisco invention out of Vietnamese kitchens, printed on Thai boards
+7. **SF garlic noodles** — a San Francisco invention out of Vietnamese kitchens, printed on Thai boards
     right next to pad thai. One of the few genuinely local items in the whole reference.
 
-12. **Woon gati** — the two-layer coconut jelly.
+8. **Woon gati** — the two-layer coconut jelly.
 
-13. **Sticky rice, steamed** — mango sticky rice and larb both need it and it is its own item on the board.
+9. **Sticky rice, steamed** — still its own item on the board, and larb wants it. `mango-sticky-rice`
+    steams its own inline rather than consuming a component that does not exist yet, so this is now a
+    file that would be *extracted* rather than written from nothing.
 
 ---
 
@@ -71,9 +82,12 @@ files, `kaffir lime` in `thai-green-curry`. Both were recorded by T-001-03 and n
 - **Fried shallots** and **garlic oil**.
 - **Palm sugar syrup** — the sweetener under most of this board.
 - **Pickled mustard green** — khao soi's garnish, and another entry in the site's empty pickle column.
+  `khao-soi` now names it as an ingredient, which makes it a `pairs-with` waiting for a file.
 - **Coconut cream, cracked** — frying the paste in cracked coconut cream until the oil separates is the
   first operation of every curry here, and it is worth one careful explanation rather than four vague ones.
-- **Crisp fried egg noodles** — the handful on top of khao soi.
+  `khao-soi` is the only file that so far says what the crack looks like, in its `slack` line.
+- **Crisp fried egg noodles** — the handful on top of khao soi, now fried inside `khao-soi` itself
+  rather than consumed from anywhere.
 
 ---
 
