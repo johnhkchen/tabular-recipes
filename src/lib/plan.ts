@@ -315,6 +315,13 @@ export interface PlanRecipe {
   slug: string;
   title: string;
   counters: string[];
+  /**
+   * Where the recipe is read, when that is not `${slug}/`. A plan saved before T-016-04 can
+   * hold one of the 58 retired variant slugs, and it still resolves — the record never went
+   * away, only its page did — so the line opens the dish at that vessel. Absent on the other
+   * 627, where the slug is the answer.
+   */
+  page?: string;
   /** The author's own words, e.g. "9" or "4 to 6". Null when the recipe does not say. */
   servings: string | null;
   ingredients: PlanIngredient[];

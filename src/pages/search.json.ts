@@ -69,6 +69,17 @@
  *     have baked that drift into the transport layer. This is the strongest argument against the
  *     shape, and it only exists because the figure was measured twice.
  *
+ * WHERE A CARD GOES, ADDED BY T-016-04, MEASURED THE SAME WAY. `page` and `dish` are written on
+ * the 58 `kit:` rows and absent on the other 627, because `dish` equals `slug` on every plain
+ * record and `page` is `${slug}/`. Measured off one build, against the same file with the two
+ * keys deleted from every row:
+ *
+ *     before   413,448 raw   93,469 gzipped
+ *     after    417,296 raw   94,120 gzipped     (+3,848 raw, +0.9%; +651 gzip, +0.7%)
+ *
+ * Writing them on all 685 instead costs 455,028 raw — +41,580, an order more, to say twice what
+ * the reader already has. That is the whole argument for the `?? slug` at the two call sites.
+ *
  * ON THE 47 KB ABOVE. The reason text is 48,277 bytes — the same order as the 47 KB this header
  * says was removed — but it is honest to say that the payload grew by 68,404, not 48,277: the
  * level word and two key names ride along on 416 entries. What makes it the better trade anyway
@@ -103,6 +114,7 @@ import { needsOf } from '../components/asks.ts';
 import { TARGETS } from '../components/situation.ts';
 import { buildSchedule, handsOnEvidence } from '../lib/schedule.ts';
 import { type Cost, costOf, servingsOf } from '../lib/scaling.ts';
+import { pageOf } from '../lib/dishes.ts';
 import type { RawRecipe } from '../lib/tree.ts';
 
 /** The same words, each kept once, in the order they were first written. */
@@ -113,7 +125,8 @@ const wait = (cost: Cost | null): number =>
   cost ? Math.round((cost.elapsed.written - cost.standing.written) * 100) / 100 : 0;
 
 export function GET() {
-  const index = (recipes as unknown as RawRecipe[])
+  const all = recipes as unknown as RawRecipe[];
+  const index = all
     .map((recipe) => {
       const schedule = buildSchedule(recipe);
       /*
@@ -127,6 +140,19 @@ export function GET() {
         slug: recipe.slug,
         title: recipe.title,
         counters: recipe.counters,
+        /*
+         * Where the card goes when it is pressed, and which dish it is a version of — on the 58
+         * `kit:` rows only.
+         *
+         * A `kit:` variant has no page of its own since T-016-04: it is a vessel on its dish's
+         * page, at `#vessel-<kit>`, and the browser cannot work that out from a slug. On the
+         * other 627 both answers ARE the slug — `dish` equals `slug` on every plain record in
+         * the collection, and check-recipes cannot make one where it does not — so writing them
+         * out would be 1,254 rows of string the reader already has. Absent rather than null,
+         * the way `vessel` and `slack` are, and the two call sites read `?? slug`.
+         */
+        page: recipe.kit ? pageOf(recipe, all) : undefined,
+        dish: recipe.kit ? recipe.dish : undefined,
         // Everything the box looks through. `aka` is in here because people search for what
         // they ordered, not for what a cook would call it.
         find: unique(

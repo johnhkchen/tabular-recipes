@@ -75,10 +75,10 @@ describe('the endpoint itself', () => {
   });
 
   /*
-   * Twelve keys on every recipe and eight more that are there only where the recipe said
-   * something. Absent rather than null, so 639 entries with no vessel, 547 with nothing said
-   * about keeping, 269 with nothing said about slack and 461 asking for nothing a kitchen lacks
-   * cost the file nothing at all — JSON.stringify drops an undefined.
+   * Twelve keys on every recipe and ten more that are there only where the recipe earned them.
+   * Absent rather than null, so 639 entries with no vessel, 547 with nothing said about keeping,
+   * 269 with nothing said about slack, 461 asking for nothing a kitchen lacks and 627 that are
+   * read at their own slug cost the file nothing at all — JSON.stringify drops an undefined.
    */
   it('gives every recipe the same twelve keys, and the optional eight only where earned', () => {
     const always = [
@@ -89,6 +89,8 @@ describe('the endpoint itself', () => {
     const sometimes = [
       'capacityServings', 'vessel', 'scaled', 'keepsText', 'keepsCharacter',
       'slack', 'slackReason', 'needs',
+      // The 58 `kit:` variants, which read at their dish's page rather than at their own slug.
+      'page', 'dish',
     ];
     const wrong = index.filter((i) => {
       const keys = Object.keys(i);

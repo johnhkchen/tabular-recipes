@@ -21,11 +21,22 @@ import recipes from '../generated/recipes.json';
 import { DIALS } from '../components/dials.ts';
 import { CONTROLS } from '../components/situation.ts';
 import { menus } from '../lib/counters.ts';
+import { dishes } from '../lib/dishes.ts';
 import type { RawRecipe } from '../lib/tree.ts';
 import { url } from '../lib/url.ts';
 
 const all = recipes as unknown as RawRecipe[];
 const open = menus(all);
+
+/*
+ * What the collection counts.
+ *
+ * 627, not 685. Forty-five of these dishes were written more than once — the same dish with the
+ * afternoon taken out of it — and until T-016-04 each of those 58 second versions had its own
+ * page and was counted as a recipe, so the number on this line counted 58 lids as dishes. It
+ * counts dishes now, and it is also exactly the number of recipe pages the site builds.
+ */
+const dishCount = dishes(all).length;
 
 // A few names off each menu, so a panel shows what is actually behind it.
 const teaser = (slugs: RawRecipe[]) =>
@@ -43,7 +54,7 @@ const teaser = (slugs: RawRecipe[]) =>
   <header class="masthead">
     <h1>Everything you'd otherwise buy</h1>
     <p>
-      {all.length} recipes, each drawn as one table: ingredients down the left, what you do with
+      {dishCount} recipes, each drawn as one table: ingredients down the left, what you do with
       them across. Arranged by the counter you'd have got it from instead.
     </p>
   </header>
@@ -129,7 +140,7 @@ const teaser = (slugs: RawRecipe[]) =>
       }
     </div>
 
-    <p class="tally" aria-live="polite">Press <kbd>/</kbd> to search {all.length} recipes</p>
+    <p class="tally" aria-live="polite">Press <kbd>/</kbd> to search {dishCount} recipes</p>
   </div>
 
   <ul class="results shelf" data-hits hidden></ul>
@@ -206,7 +217,7 @@ const teaser = (slugs: RawRecipe[]) =>
     shelve,
     silence,
   } from '../components/situation.ts';
-  import type { Situation, SituationItem } from '../components/situation.ts';
+  import type { Shelf, Situation, SituationItem } from '../components/situation.ts';
 
   const input = document.querySelector<HTMLInputElement>('#finder-q');
   const hits = document.querySelector<HTMLUListElement>('[data-hits]');
@@ -272,7 +283,7 @@ const teaser = (slugs: RawRecipe[]) =>
       const li = document.createElement('li');
       li.className = 'clay-surface';
       const a = document.createElement('a');
-      a.href = `${home}${item.slug}/`;
+      a.href = `${home}${item.page ?? `${item.slug}/`}`;
       const h3 = document.createElement('h3');
       h3.textContent = item.title;
       a.append(h3);
@@ -361,12 +372,36 @@ const teaser = (slugs: RawRecipe[]) =>
         ? index.filter((item) => words.every((word) => item.find.includes(word)))
         : index;
 
+      /* The same 627 the masthead prints, read off the index the browser actually has. */
+      const dishesInIndex = new Set(index.map((item) => item.dish ?? item.slug)).size;
+
+      /*
+       * One card per dish, and the best answer any of its vessels can give.
+       *
+       * The index still holds all 685 written versions, because the pressure cooker's clock is a
+       * real answer to "under thirty minutes standing there" and the braise's is not — dropping
+       * it would lose a reader the one version that fits. But carnitas and carnitas-instant-pot
+       * are one thing on a shelf: drawing both would put the same dish on the page twice and
+       * count it twice in the sentence underneath. So a dish is shelved once, on the best shelf
+       * any of its vessels reaches, and its card links to that vessel.
+       *
+       * `matched` is in title order, so the plain way — "Carnitas" before "Carnitas, Instant
+       * Pot" — wins a tie, which is the right default for a reader who asked for neither.
+       */
+      const RANK: Record<Shelf, number> = { match: 3, dropped: 2, unsaid: 1, out: 0 };
+      const best = new Map<string, { item: SituationItem; where: Shelf }>();
+      for (const item of matched) {
+        const where = shelve(item, settings, situation);
+        const dish = item.dish ?? item.slug;
+        const held = best.get(dish);
+        if (!held || RANK[where] > RANK[held.where]) best.set(dish, { item, where });
+      }
+
       const passes: SituationItem[] = [];
       const notAtThisSize: SituationItem[] = [];
       const unsaid: SituationItem[] = [];
       let failed = 0;
-      for (const item of matched) {
-        const where = shelve(item, settings, situation);
+      for (const { item, where } of best.values()) {
         if (where === 'match') passes.push(item);
         else if (where === 'dropped') notAtThisSize.push(item);
         else if (where === 'unsaid') unsaid.push(item);
@@ -456,7 +491,7 @@ const teaser = (slugs: RawRecipe[]) =>
               fail: failed + notAtThisSize.length,
               unsaid: unsaid.length,
             })
-          : `${passes.length} of ${index.length} recipes`,
+          : `${passes.length} of ${dishesInIndex} recipes`,
         announceNow,
       );
     };

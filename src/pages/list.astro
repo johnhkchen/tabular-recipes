@@ -1069,7 +1069,7 @@ import { url } from '../lib/url.ts';
           const h3 = el('h3');
           if (recipe) {
             const a = el('a', undefined, recipe.title);
-            a.href = `${home}${item.slug}/`;
+            a.href = `${home}${recipe.page ?? `${item.slug}/`}`;
             h3.append(a);
           } else {
             h3.textContent = item.slug;
