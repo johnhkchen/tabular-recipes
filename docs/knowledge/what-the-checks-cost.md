@@ -501,3 +501,426 @@ that `wrangler.jsonc` actually serves; a scratch copy would only prove the scrat
 changed is that nobody has to hold the whole board still to get an answer mid-story —
 `T-014-03/progress.md:172` recorded eighteen minutes of deliberate idling waiting for a peer, and
 that is the wait this replaces.
+
+---
+
+## 13. What the same gates cost after S-015 — measured on 9 August 2026
+
+**Nothing above this line has been edited.** §1–§10 are T-015-01's survey of 7 August 2026, §11 is
+T-015-02's and §12 is T-015-04's, and all three are correct for the dates they carry. This section
+is a second measurement of the same commands on the same machine after T-015-02, T-015-03 and
+T-015-06 landed, and it sits below rather than over them for the reason `docs/gaps/filter.md` gives:
+a reader who arrives at an old figure has to be able to see it was true when it was taken.
+
+**`npm run verify` costs 3.2 seconds. `npm run verify:mobile` costs 147 seconds — and that is a
+pipeline reading, not a sum of stages, because for the first time the gate finishes.** The pair is
+about two and a half minutes and the ratio is roughly **1 to 46**, where §2 recorded 1 to 121. The
+sentence at the top of this page — *thirteen minutes*, *two thirds of that is one line of code
+sleeping* — was true on 7 August and is not true now: T-015-03 moved the check in front of the
+sleep, and the sleep is no longer on the path a settled page takes.
+
+**What has not changed is §7.** Nothing here fixes the hang and nothing here retires it — §13.7.
+
+### 13.1 The machine, and what else was on it
+
+| | |
+| --- | --- |
+| Hardware | `Mac17,2` — Apple silicon, `arm64` T8142, **10 cores**, **24 GiB** |
+| OS | macOS **26.5.2** (build 25F84), Darwin 25.5.0 |
+| Node | **v24.18.1** |
+| Vitest | **4.1.10** |
+| Astro | **7.1.6** |
+| Chrome | **151.0.7922.77**, the same binary `browser.mjs:23-24` defaults to |
+| One-minute load average across the timed stages | **1.65 – 12.01** |
+
+The same machine as §1, the same four versions, and **a busier machine than §1's 1.17 – 4.69**. The
+one-minute average was read immediately before and immediately after every stage with
+`sysctl -n vm.loadavg` and both readings are in the raw table at §13.8, because §9 exists: S-015's
+figures were taken on a loaded laptop and lost to T-015-01's on exactly that ground, and the rule
+that settled it was *these win, because the load was recorded*.
+
+**What the load was.** A desktop Google Chrome with tabs, three other Claude panes on other
+repositories, and this measurement's own stages, which spend most of their wall clock inside a
+`pool: 'threads'` vitest or a headless Chrome. No other agent was working *this* repository: the
+board was on T-017-01 alone throughout, which is why the shared `dist/` could be swept at all — §12
+is the record of what happens when it is not.
+
+**Cold and warm mean what §1 says they mean**: `dist/`, `.astro/`, `node_modules/.vite` and
+`src/generated/` removed for cold, all four present for warm. For the sweeps, cold additionally
+means the build directory was removed and rebuilt immediately before the run, so the sweep reads a
+directory nothing has read yet.
+
+**One deviation from §2's method, stated rather than buried: the sweeps were timed as stages
+against the isolated build root, not against `dist/`.** `npm run build:isolated` and
+`--root node_modules/.cache/tabular-recipes/dist-T-017-01`, which is what §12 added and what an
+agent is now told to run. The three `npm run verify:mobile` pipeline runs swept the shared `dist/`,
+because that is what that command does. Both roots hold the same pages and both sweeps report the
+same `2334 page views`, so the two sets are comparable; the isolated root was used for the stage
+runs so that a peer rebuilding `dist/` could not abort a run and silently shorten the tally.
+
+### 13.2 The four figures S-017 measured once, each confirmed or corrected
+
+S-017 took one run of each on a quiet tree. Three consecutive runs of each say the direction was
+right in every case and the magnitude is slightly optimistic in three of the four.
+
+| | this page said, 7 Aug | S-017, one run | **measured here** | verdict |
+| --- | ---: | ---: | ---: | --- |
+| `npm run verify` | 6.55s | 3.30s | **3.2s** — 13 of 14 runs in 3.09–3.30, one at 4.75 | **confirmed** |
+| `check-overflow`, 3 widths | 393.89s | 70.70s | **73.56s** — six runs, 72.56–74.57 | **corrected**, 4.0% higher |
+| `check-touch`, 3 widths | 396.53s | 71.35s | **72.57s** — six runs, 72.52–72.60 | **corrected**, 1.7% higher |
+| a sweep page load | 184.92 ms | 30.29 ms | **31.52 ms** (`check-overflow`), **31.05 ms** (`check-touch`) | **corrected**, ~3% higher |
+
+**Not one of the four is unreproduced.** Where a figure here is higher than S-017's it is because
+these runs were taken at load 3 – 12 rather than on a quiet afternoon, and that is the case an agent
+meets rather than the best case.
+
+**And one figure S-017 did not have, because nobody has ever had it: `npm run verify:mobile`,
+measured whole.** 147.18s, 147.18s, 146.15s, exit 0 every time. §2 could only publish a sum of
+stages and said so; this is the pipeline.
+
+### 13.3 The cost table
+
+Each stage run as its own command, output redirected to its own file, `$?` read on the next line.
+**No pipeline anywhere**, for the reason §2 gives. The harness is
+`.lisa/attempts/T-017-01/1/work/measure-lib.zsh` and every run it timed is pasted at §13.8.
+
+#### `npm run verify` — five stages, and it is now a third of what it was
+
+Two harnesses, warm, three consecutive runs each. The left column calls the binaries
+`package.json:19` calls; the right column goes through `npx`, which is what §2's harness did.
+
+| stage | warm, binaries called directly | warm, through `npx` | exit |
+| --- | ---: | ---: | ---: |
+| `npm run check` → `check-recipes.mjs` | 0.31s | 0.31s | 0 |
+| `npm run recipes` → `parse-recipes.mjs` | 0.30s | 0.30s | 0 |
+| `vitest run` | 1.52s | 1.64s | 0 |
+| `astro build` | 0.98s | 1.09s | 0 |
+| `node scripts/check-menus.mjs` | 0.02s | 0.02s | 0 |
+| **sum of stages** | **3.13s** | **3.36s** | |
+| **`npm run verify` measured whole** | **3.24 – 3.30s** | | **0** |
+
+Cold is not a column here because there is nothing to put in it: §13.4 is the re-test, and it found
+no cold-warm difference in this gate at all.
+
+**§2 refused to reconcile a 7.91s sum against a 6.55s pipeline and named `npx` as the gap. That
+refusal is kept, and the gap has now been measured from the other side rather than adjusted.** When
+the stage harness calls the same binaries `package.json:19` calls, the parts sum to 3.12–3.14s
+against a 3.09–3.30s pipeline: **the parts and the whole agree.** When the identical stages go
+through `npx`, they sum to 3.34–3.39s — about **0.11s per `npx` invocation**, two of them. Neither
+figure has been moved to fit the other; both are in §13.8. What has changed since §2 is the size:
+`npx` cost about 0.7s a call then and costs about a tenth of that now, so the discrepancy that
+survey declined to explain away is 0.23s here rather than 1.36s.
+
+**Quote 3.2s, and treat ±0.2s as this gate's noise floor** — except that one run in fourteen came in
+at 4.75s under rising load, and a gate that is 3.2s thirteen times can still be 4.8s the fourteenth.
+
+#### `npm run verify:mobile` — three stages, and all three return
+
+| stage | cold | warm | exit | attempts → completions |
+| --- | ---: | ---: | ---: | --- |
+| `npm run build` | 1.28s | 1.35s | 0 | 6 → 6 |
+| `npm run build:isolated` | 0.97s | 1.03s | 0 | 9 → 9 |
+| `check-overflow --width 375,390,768` | **73.56s** | **73.56s** | 0 | 6 → 6 |
+| `check-touch`, as shipped | **72.57s** | **72.57s** | 0 | 6 → 6 |
+| **sum of the three stages** | | **147.48s** | | |
+| **`npm run verify:mobile` measured whole** | | **146.84s** | **0** | 3 → 3 |
+
+**Read the last two rows together, because this is the row §2 could not print.** The stages sum to
+147.48s against a 146.84s pipeline — the parts are **0.64s slower than the whole**, and the shape of
+that gap is the same as `verify`'s: the stage harness pays two `npm run` wrappers the pipeline does
+not. It is not adjusted either.
+
+**`check-touch` as shipped completed six times out of six.** §2 recorded *no completed run* in that
+cell and had to take its figure from an instrumented copy. There is no instrumented copy in this
+table: every figure is the shipped script.
+
+### 13.4 Cold and warm, re-tested rather than inherited
+
+§2 found the distinction real for `verify` and very nearly meaningless for the sweeps. **Half of
+that survives.**
+
+**For the sweeps it is not merely nearly meaningless, it is gone to the hundredth of a second.**
+Three cold runs and three warm runs of each sweep, cold meaning the build directory removed and
+rebuilt first:
+
+| sweep | three cold | three warm | cold mean | warm mean |
+| --- | --- | --- | ---: | ---: |
+| `check-overflow` | 73.55 / 73.57 / 73.57 | 74.57 / 72.56 / 73.56 | **73.563s** | **73.563s** |
+| `check-touch` | 72.52 / 72.59 / 72.60 | 72.54 / 72.58 / 72.59 | **72.570s** | **72.570s** |
+
+Both means agree to three decimal places, which is a coincidence in the third digit and not in the
+first two. A sweep reads a finished build off disk and always did; §2's reasoning was right and is
+now visible at a resolution it could not reach.
+
+**For `verify` the distinction has gone too, and that is a change.** Testing it needed a different
+method: blocked runs an hour apart cannot tell a cache effect from a load effect, and this machine
+moves by more than a second on what else is compiling. So it was run interleaved A/B — one cold and
+one warm in the same round, four rounds — which is the method `vitest.config.ts` established on this
+repository for exactly this question.
+
+| round | cold | warm |
+| --: | ---: | ---: |
+| 1 | 3.24s | 3.30s |
+| 2 | 3.26s | 3.24s |
+| 3 | 3.26s | 3.25s |
+| 4 | 3.26s | 3.28s |
+
+**Cold is 3.24–3.26 and warm is 3.24–3.30. There is no difference to report**, and §2's 3.92s cold
+against 4.52s warm for the vitest stage does not reproduce in either direction. The one place a
+cache still shows is the `vitest` stage measured alone, interleaved the same way: **1.69 / 1.70 /
+1.73 / 1.72 cold against 1.56 / 1.60 / 1.60 / 1.66 warm — about 0.11s**, which is 3% of the gate and
+the smallest thing on this page. `npm run build` runs 1.27–1.29s cold against 1.33–1.38s warm, warm
+marginally slower, which is the shape of noise rather than of a cache.
+
+**So the useful sentence has inverted.** It was *cold and warm is a real distinction for `verify`
+and very nearly a meaningless one for the sweeps*. It is now: **cold and warm is meaningless for
+both, and nobody planning work needs to distinguish them any more.**
+
+### 13.5 The units, counted
+
+Each established by running the counting command, not by copying the line the ticket carried.
+
+| unit | count | the command, and what it printed |
+| --- | --: | --- |
+| recipe files | **695** | `find recipes -name '*.cook' \| wc -l` → `695`; `src/generated/recipes.json` is a JSON array of 695; `check-recipes.mjs` says `all 695 file(s) draw a table.` |
+| built pages | **720** | `find dist -name '*.html' -not -path '*/_astro/*' \| wc -l` → `720`; `astro build` says `720 page(s) built` |
+| routes the sweeps walk | **778** | `routes('dist').length` — `scripts/browser.mjs:108-119` — → `778`, of which **58** carry a `#fragment` and **1** is `/list/` |
+| tests | **1,293** in **24** files | `vitest` says `Test Files 24 passed (24)` / `Tests 1293 passed (1293)` |
+| menu slugs | **940** across 22 counters | `check-menus` says `22 counter(s): 940 slug(s) listed, 940 printed.` |
+| page loads, `check-overflow` | **2,334** | its own line, `2334 page views at 375px, 390px, 768px`, and an instrumented `go()` tally that agrees |
+| page loads, `check-touch` | **2,337** | `2334 page views` printed, plus one extra `/list/` load per width — counted, §13.6 |
+| page loads across both sweeps | **4,671** | 2,334 + 2,337 |
+
+**Routes and pages are different numbers on purpose, and the gap is 58.** `routes()` emits one entry
+per built page plus one `#fragment` entry for every extra vessel pane a page draws, because
+`src/components/Vessels.astro` reads `location.hash` to choose the pane and the server never sees
+it. So 720 pages become 778 routes, and a sweep at three widths performs 2,334 loads rather than the
+2,130 §5 counted against 710 pages.
+
+**The extra `/list/` loads are counted, not assumed.** §5's method re-run: a scratch copy of both
+checkers whose only difference is a counter around `go()`, given the two routes `/` and `/list/`.
+
+```
+$ node <instrumented>/check-overflow.mjs --width 375,390,768 --root <isolated> / /list/
+6 page views at 375px, 390px, 768px — nothing scrolls sideways.
+gos: 6
+
+$ node <instrumented>/check-touch.mjs --root <isolated> / /list/
+6 page views at 375px, 390px, 768px — everything a thumb has to hit is 44px, …
+gos: 9
+```
+
+Six probes and nine navigations, so **exactly one extra load per width for `/list/`**, and there is
+exactly one `/list` route in the build. `check-touch.mjs:310-318` is why: the page reads its plan out
+of `localStorage`, so the seed has to be written and the page loaded again before it can be probed.
+`checked` counts probes in both scripts, so the printed `N page views` line is still a **floor** for
+the load count.
+
+**One thing §5 records that has since stopped being true**, noted here rather than edited there:
+`check-touch.mjs:100` now defaults `--width` to `375,390,768`, so the reader counting widths off the
+command line no longer sees a two-item default and misses the third. Both scripts reach the same
+three widths; they still reach them by two mechanisms, which is T-017-02's to resolve.
+
+### 13.6 What it costs per unit
+
+Warm stage times divided through by the counts above.
+
+| stage | per unit | §3 said |
+| --- | --- | --- |
+| `check-recipes` | **0.45 ms** per `.cook` file | 0.85 ms |
+| `parse-recipes` | **0.43 ms** per recipe | 0.82 ms |
+| `vitest run` | **1.18 ms** per test — 63 ms per test file | 3.19 ms — 187 ms |
+| `astro build` | **1.36 ms** per built page | 2.69 ms |
+| `check-menus` | **0.02 ms** per slug | 0.04 ms |
+| a sweep page load | **31.52 ms** (`check-overflow`), **31.05 ms** (`check-touch`) | 184.92 and 185.90 ms |
+
+**The comparison that explained the whole gate has not gone away; it has shrunk.** `astro build`
+renders a page in 1.36 ms and a sweep loads it in 31.5 ms — **23× more expensive per page than
+building it was**, where §3 measured 69×. The sweep is still the gate, and it is still the only part
+of the checking priced in tens of milliseconds per page view rather than in single milliseconds per
+thing.
+
+**Where the 6× per-load saving came from, and the part of it this ticket cannot account for.** §6
+measured the settle sleep at 121.76 ms inside a 184.37 ms load. T-015-03 moved the `clientWidth`
+read in front of the sleep — `browser.mjs:313-314`, inside a `go` that is otherwise the same five
+rungs — so a page that settles on its first read never sleeps at all. Take the whole sleep away and
+the arithmetic predicts about **62.6 ms** a load.
+**The measured figure is 31.3 ms across the pair, so the sleep accounts for a little over half of
+the drop and something else accounts for the rest.**
+
+Two candidates, and **no number is offered for either, because neither was measured here**:
+T-015-03 also stopped a `Page.loadEventFired` watcher leaking per navigation — it is removed in a
+`finally` at `browser.mjs:302-305` — and 58 of the 778 routes are same-document
+`#fragment` entries that fire no load event. **The second one can be bounded rather than guessed**:
+if every fragment route were entirely free, the remaining 2,160 loads would still be 34.06 ms each,
+so route composition does not close a 31-millisecond gap. Naming a cause that has not been timed is
+what §2 refused to do, and this section refuses it in the same place.
+
+### 13.7 §7 restated: 18 sweeps out of 18 finished, and §7 still stands
+
+**Eighteen full-collection sweep attempts, eighteen completions, exit 0 every time, no hang.**
+
+| what was attempted | attempts | completions |
+| --- | --: | --: |
+| `check-overflow`, three cold and three warm | 6 | **6** |
+| `check-touch`, three cold and three warm | 6 | **6** |
+| the two sweeps inside three `npm run verify:mobile` pipelines | 6 | **6** |
+| **total** | **18** | **18** |
+
+Nothing was restarted, nothing was killed, and no run was dropped. Every sweep carried a 300-second
+harness limit — four times the 73 seconds a completing run takes — and not one reached it. Two
+further two-route instrumented runs are at §13.5 and are not full sweeps, so they are not in the
+tally.
+
+**This is a smaller window, not a repair, and the code is untouched.** `Cdp.send`
+(`scripts/browser.mjs:229-235`) still stores `{ok, fail}` in `this.waiting` and settles only when a
+reply carrying the same id arrives. There is still **no timeout**, and `Cdp.connect` (`:200-206`)
+still attaches its `error` listener `{once: true}` for the connect alone, so nothing watches the
+socket for `close` or `error` afterwards. A CDP socket that goes away mid-run still leaves every
+pending and every future `send()` permanently unsettled. T-017-03 owns that; this ticket only owes
+the exposure figure.
+
+**And the exposure figure says something §7 could not.** Read against §7's own tallies, 18 for 18 is
+not the same claim under the two obvious models of the fault:
+
+| if the hang is | §7's rate | this ticket's exposure | expected hangs here | observed |
+| --- | --- | --- | ---: | ---: |
+| **per page load** | 6 hangs in ~15,315 loads — 1 per 2,552 | **42,039 loads** | **16.5** | **0** |
+| **per second of run** | 6 hangs in ~4,624s — 1 per 771s | **1,313s** | **1.7** | **0** |
+
+**A load-proportional fault is not consistent with this afternoon and a time-proportional one is.**
+Eighteen clean runs against an expectation of 16.5 is not a quiet afternoon; against an expectation
+of 1.7 it is unremarkable — a Poisson process at that rate produces no hang about one time in six.
+So the sweep doing the same number of page loads five times faster is exactly the shape that would
+make hangs rarer, and it is evidence about *what* the fault is proportional to rather than evidence
+that it is gone.
+
+**Nothing here retires §7.** The largest finding on this page is that a gate which does not
+terminate is worse than a gate that is slow, and that is still true of a gate that terminates
+eighteen times in a row on one afternoon with no timeout anywhere in it. `.github/workflows/ci.yml`
+still routes around it with `timeout-minutes: 30`; a laptop still has `session_timeout=3600s`.
+
+### 13.8 The raw runs
+
+Every timed run, in the order it was taken, with the one-minute load before and after. Nothing is
+averaged away and nothing is dropped — including `verify-whole-warm-1` at 4.75s, which is 1.5s above
+every other reading of that command and is here for the same reason `vitest.config.ts` keeps its
+3.63s outlier: a table that quietly deletes its worst number is not a measurement.
+
+#### `npm run verify`, whole — three cold, then three warm
+
+| run | wall | exit | load before → after |
+| --- | ---: | ---: | --- |
+| cold 1 | 3.18s | 0 | 1.65 → 3.12 |
+| cold 2 | 3.18s | 0 | 3.12 → 5.19 |
+| cold 3 | 3.15s | 0 | 5.19 → 5.19 |
+| warm 1 | **4.75s** | 0 | 5.19 → 6.54 |
+| warm 2 | 3.09s | 0 | 6.54 → 7.54 |
+| warm 3 | 3.14s | 0 | 7.54 → 7.54 |
+
+#### `npm run verify`, whole — interleaved cold/warm, four rounds
+
+| round | cold | exit | load | warm | exit | load |
+| --: | ---: | --: | --- | ---: | --: | --- |
+| 1 | 3.24s | 0 | 3.57 → 3.36 | 3.30s | 0 | 3.36 → 5.09 |
+| 2 | 3.26s | 0 | 5.09 → 5.09 | 3.24s | 0 | 5.09 → 6.29 |
+| 3 | 3.26s | 0 | 6.29 → 6.99 | 3.25s | 0 | 6.99 → 6.99 |
+| 4 | 3.26s | 0 | 6.99 → 7.71 | 3.28s | 0 | 7.71 → 8.37 |
+
+#### The five stages, `npx` harness — the same harness §2 used
+
+| pass | `npm run check` | `npm run recipes` | `npx vitest run` | `npx astro build` | `check-menus` | sum | load |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| cold 1 | 0.30s | 0.29s | 3.43s | 0.99s | 0.02s | 5.03s | 7.54 → 7.17 |
+| cold 2 | 0.31s | 0.30s | 3.68s | 1.00s | 0.02s | 5.31s | 7.17 → 9.01 |
+| cold 3 | 0.30s | 0.30s | 1.75s | 1.01s | 0.02s | 3.38s | 9.01 → 9.01 |
+| warm 1 | 0.30s | 0.30s | 1.65s | 1.12s | 0.02s | 3.39s | 9.01 → 9.81 |
+| warm 2 | 0.31s | 0.30s | 1.63s | 1.08s | 0.02s | 3.34s | 9.81 → 10.71 |
+| warm 3 | 0.31s | 0.30s | 1.64s | 1.08s | 0.02s | 3.35s | 10.71 → 10.71 |
+
+Every one exited 0. **The three cold `vitest` readings are 3.43, 3.68 and 1.75 and the third is not
+a typo.** Its own `Duration` line says 3.14s, 3.42s and 1.49s of in-process time, with `transform`
+identical across all three — so what separates them is what else the machine was doing, not what was
+on disk. That is the reading that sent the cold/warm question to the interleaved method in §13.4.
+
+#### The five stages, binaries called directly — what `package.json:19` actually runs
+
+| pass | `npm run check` | `npm run recipes` | `vitest run` | `astro build` | `check-menus` | sum | load |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| warm 1 | 0.31s | 0.30s | 1.49s | 1.00s | 0.02s | 3.12s | 10.71 → 12.01 |
+| warm 2 | 0.31s | 0.30s | 1.54s | 0.97s | 0.02s | 3.14s | 12.01 → 11.85 |
+| warm 3 | 0.31s | 0.30s | 1.52s | 0.97s | 0.02s | 3.12s | 11.85 → 11.85 |
+
+#### The `vitest` stage alone — interleaved cold/warm, four rounds
+
+| round | cold | warm | load |
+| --: | ---: | ---: | --- |
+| 1 | 1.69s | 1.56s | 8.37 → 8.18 |
+| 2 | 1.70s | 1.60s | 8.18 → 8.18 |
+| 3 | 1.73s | 1.60s | 8.18 → 8.89 |
+| 4 | 1.72s | 1.66s | 8.89 → 9.86 |
+
+Each round preceded by `npm run recipes` at 0.30–0.31s, because cold removes `src/generated/`.
+
+#### `check-overflow --width 375,390,768 --root <isolated>`
+
+| run | wall | exit | page views | load before → after |
+| --- | ---: | ---: | ---: | --- |
+| cold 1 | 73.55s | 0 | 2334 | 11.85 → 5.96 |
+| cold 2 | 73.57s | 0 | 2334 | 5.96 → 4.77 |
+| cold 3 | 73.57s | 0 | 2334 | 4.77 → 4.73 |
+| warm 1 | 74.57s | 0 | 2334 | 4.73 → 4.14 |
+| warm 2 | 72.56s | 0 | 2334 | 4.14 → 3.98 |
+| warm 3 | 73.56s | 0 | 2334 | 3.98 → 4.31 |
+
+Each cold run preceded by `npm run recipes` at 0.30–0.31s and `npm run build:isolated` at
+0.97–0.98s, both timed and both exit 0.
+
+#### `check-touch --root <isolated>`
+
+| run | wall | exit | page views | load before → after |
+| --- | ---: | ---: | ---: | --- |
+| cold 1 | 72.52s | 0 | 2334 | 4.31 → 3.49 |
+| cold 2 | 72.59s | 0 | 2334 | 3.49 → 3.58 |
+| cold 3 | 72.60s | 0 | 2334 | 3.58 → 3.05 |
+| warm 1 | 72.54s | 0 | 2334 | 3.05 → 3.63 |
+| warm 2 | 72.58s | 0 | 2334 | 3.63 → 3.32 |
+| warm 3 | 72.59s | 0 | 2334 | 3.32 → 4.39 |
+
+#### `npm run verify:mobile`, whole, against the shared `dist/`
+
+| run | wall | exit | what it printed | load before → after |
+| --- | ---: | ---: | --- | --- |
+| 1 | 147.18s | **0** | `720 page(s) built`, then `2334 page views` twice | 9.86 → 3.93 |
+| 2 | 147.18s | **0** | same | 3.93 → 4.06 |
+| 3 | 146.15s | **0** | same | 4.06 → 3.81 |
+
+#### The two builds
+
+| command | three runs | exit | load |
+| --- | --- | ---: | --- |
+| `npm run build`, warm | 1.33 / 1.38 / 1.34s | 0 | 2.58 |
+| `npm run build`, cold | 1.29 / 1.27 / 1.27s | 0 | 2.58 → 2.69 |
+| `npm run build:isolated`, warm | 1.05 / 1.02 / 1.02s | 0 | 4.39 → 4.12 |
+| `npm run build:isolated`, cold | 0.98 / 0.97 / 0.97 / 0.96 / 0.98 / 0.96s | 0 | 11.85 → 3.58 |
+
+### 13.9 Reading these numbers somewhere else
+
+§10's four stable things, re-read against this survey. **Two hold, one has to be restated, and one
+is now the only large lever left.**
+
+1. **The shape of the pair still holds, and it has softened by a factor of nearly three.** `verify`
+   is 3.2s against 146.84s — **2.2%** of the pair, where §10 had it at 0.8%. It is still a rounding
+   error and it is still the wrong gate to optimise.
+2. **The sleep's share no longer travels, because the sleep is not on the path.** §10 said *about
+   two thirds of a page load*, and that sentence should not be carried anywhere now. A page load is
+   about 31 ms and this ticket cannot say what fraction of it is what — see §13.6.
+3. **Load counts are still properties of the collection, not the machine** — and the count moved,
+   because the collection did: 778 routes × 3 widths plus `/list/` again at each width is **4,671**
+   page loads anywhere, not 4,263.
+4. **The hang is still not a property of this laptop, and §13.7 is the only new evidence about it.**
+   It is still a missing timeout on a WebSocket round trip, and what eighteen clean runs suggest is
+   that a shorter run is a smaller chance rather than a fix.
+
+**What still does not travel:** every wall-clock figure in §13.3, and the per-load cost, which is
+now dominated by Chrome's navigation rather than by anything this repository controls.
