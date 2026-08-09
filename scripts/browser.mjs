@@ -183,6 +183,33 @@ export async function launch() {
   return { child, wsUrl };
 }
 
+/**
+ * How long a reply may take before this stops waiting for one, in milliseconds.
+ *
+ * MEASURED, NOT CHOSEN. Two full sweeps were run with every `send()` timed — 14,197 calls without
+ * `--shots` and 16,531 with — and **the slowest legitimate call in either was 544.51 ms**: the one
+ * `Target.attachToTarget` that opens the page. Nothing else came close. `Runtime.evaluate` peaked
+ * at 34.02 ms across 7,009 calls, `Page.navigate` at 18.00 ms across 2,511, and
+ * `Emulation.setDeviceMetricsOverride` at 11.16 ms across 4,674. Medians are under a millisecond.
+ *
+ * `Page.captureScreenshot` is the one call whose cost is a function of the page rather than of a
+ * message round trip, and it measures that way: median 53.10 ms, 99th percentile 90.95 ms, **peak
+ * 201.01 ms** over 2,334 shots, on `/menu/bowl-shop/` and `/menu/bakery/` — the longest documents
+ * in the collection. Six times the slowest `evaluate`, so it gets its own budget; it is a debugging
+ * mode, and a false timeout there is worse than a slow one.
+ *
+ * **10 seconds is 18× the slowest call ever observed and 294× the slowest `evaluate`; 30 seconds is
+ * 149× the slowest screenshot.** A CI runner is about three times slower than the machine those
+ * numbers came from — T-015-04's green sweep did 4,260 page views in 422s where this does 2,334 in
+ * 75 — and the headroom survives that with a factor of six still in hand.
+ *
+ * These are not patience and they are not a retry. Past this, the reply is not late: it is not
+ * coming. §7 of docs/knowledge/what-the-checks-cost.md is the run that established that.
+ */
+export const REPLY_BUDGET = { default: 10000, 'Page.captureScreenshot': 30000 };
+
+const budgetFor = (method) => REPLY_BUDGET[method] ?? REPLY_BUDGET.default;
+
 /* A DevTools client small enough to read: send by id, resolve by id, fan events out by method. */
 export class Cdp {
   constructor(socket) {
@@ -190,6 +217,8 @@ export class Cdp {
     this.nextId = 0;
     this.waiting = new Map();
     this.watchers = new Map();
+    /* The sentence that explains every rejection after the socket goes; null while it is alive. */
+    this.lost = null;
     socket.addEventListener('message', (event) => {
       const message = JSON.parse(event.data);
       if (message.id != null) {
@@ -203,12 +232,59 @@ export class Cdp {
         for (const watcher of [...(this.watchers.get(message.method) ?? [])]) watcher(message.params);
       }
     });
+    /*
+     * THE SOCKET IS WATCHED FOR ITS WHOLE LIFE, NOT ONLY WHILE IT IS BEING OPENED.
+     *
+     * These two listeners are the whole of §7's fix. Without them a CDP socket that goes away
+     * mid-run leaves every pending send unsettled and every later one too, the event loop empties,
+     * and the process sits at 0.0% CPU until somebody kills it — three of nine sweeps, and on an
+     * agent's machine somebody arrives an hour later.
+     *
+     * §7 also records the distinction worth keeping: when the browser goes away in a way the client
+     * NOTICES, this file already behaves correctly — sweep() catches, prints `Could not finish:`
+     * and the by-hand instructions, and exits 2. So the bug was specifically silent failure, and
+     * watching the socket turns the silent case into the case that already worked.
+     */
+    socket.addEventListener('close', (event) =>
+      this.lose(`the browser's DevTools socket closed (${event.code}${event.reason ? `: ${event.reason}` : ''})`),
+    );
+    socket.addEventListener('error', () => this.lose(`the browser's DevTools socket errored`));
+  }
+  /*
+   * The socket has gone. Every caller waiting on a reply is told so now, and every caller after
+   * this one is told so immediately — rather than each waiting out a budget of its own for a reply
+   * this already knows is not coming.
+   *
+   * Once only: a socket usually errors and then closes, and the first sentence is the true one.
+   * NOT A RECONNECT. Whatever went wrong is diagnosable exactly once, and reconnecting turns that
+   * into an intermittent fault, which is the condition this defect was hardest to find under.
+   */
+  lose(why) {
+    if (this.lost) return;
+    this.lost = why;
+    const pending = [...this.waiting.values()];
+    this.waiting.clear();
+    for (const one of pending) one.fail(new Error(why));
   }
   static async connect(url) {
     const socket = new WebSocket(url);
+    /* A handshake that never completes is the same hour as a reply that never arrives, so it gets
+     * the same budget. `launch()` above has already waited up to 20s for Chrome to name this URL. */
     await new Promise((ok, fail) => {
-      socket.addEventListener('open', ok, { once: true });
-      socket.addEventListener('error', fail, { once: true });
+      const giveUp = setTimeout(() => {
+        socket.close();
+        fail(new Error(`the DevTools socket at ${url} did not open within ${REPLY_BUDGET.default / 1000}s`));
+      }, REPLY_BUDGET.default);
+      const settle = (go, value) => {
+        clearTimeout(giveUp);
+        go(value);
+      };
+      socket.addEventListener('open', () => settle(ok), { once: true });
+      socket.addEventListener(
+        'error',
+        () => settle(fail, new Error(`the DevTools socket at ${url} errored while opening`)),
+        { once: true },
+      );
     });
     return new Cdp(socket);
   }
@@ -233,11 +309,48 @@ export class Cdp {
   listeners(method) {
     return (this.watchers.get(method) ?? []).length;
   }
+  /*
+   * EVERY SEND SETTLES. There are exactly four ways out of here and no fifth:
+   *
+   *   - a reply carrying this id, which is the message handler above;
+   *   - an error carrying this id, same handler, which is what a CDP -32001 already did;
+   *   - the socket closing or erroring, which is lose() above;
+   *   - the budget, which is the timer here.
+   *
+   * The timer is the backstop rather than the mechanism. §7's socket vanished without anything
+   * noticing — `lsof` showed the node process holding no connection to Chrome's debugging port at
+   * all — so a watched socket is what turns that into an error, and this is what catches the case
+   * where even the watch says nothing. A send that reaches its budget names its own method, because
+   * §7's whole diagnosis rested on knowing which call stopped.
+   */
   send(method, params = {}, sessionId) {
+    if (this.lost) return Promise.reject(new Error(`${method} was not sent: ${this.lost}`));
     const id = ++this.nextId;
+    const budget = budgetFor(method);
     return new Promise((ok, fail) => {
-      this.waiting.set(id, { ok, fail });
-      this.socket.send(JSON.stringify({ id, method, params, sessionId }));
+      const giveUp = setTimeout(() => {
+        this.waiting.delete(id);
+        fail(new Error(`${method} did not answer within ${budget / 1000}s`));
+      }, budget);
+      /* A reply that arrives after the timer finds nothing waiting, which the handler above
+       * already tolerates: it returns rather than settling a promise twice. */
+      this.waiting.set(id, {
+        ok: (result) => {
+          clearTimeout(giveUp);
+          ok(result);
+        },
+        fail: (problem) => {
+          clearTimeout(giveUp);
+          fail(problem);
+        },
+      });
+      try {
+        this.socket.send(JSON.stringify({ id, method, params, sessionId }));
+      } catch (problem) {
+        clearTimeout(giveUp);
+        this.waiting.delete(id);
+        fail(new Error(`${method} could not be sent: ${problem.message}`));
+      }
     });
   }
 }
@@ -452,6 +565,13 @@ export async function sweep({ root, widths, only = [], questions }) {
   let visited = 0;
   let skipped = 0;
   let poisoned = false;
+  /*
+   * Which page view this is on, counted from the attempt rather than from the success, so a run
+   * that stops can say where. §7's diagnosis rested entirely on knowing it was load 1,463 — a
+   * failure that only says the browser went away is a failure nobody can look into afterwards.
+   */
+  let opened = 0;
+  let where = null;
 
   try {
     chrome = await launch();
@@ -462,6 +582,8 @@ export async function sweep({ root, widths, only = [], questions }) {
       const metrics = viewport(width);
       for (const route of walking) {
         const url = `${base}${route}`;
+        opened++;
+        where = `${route} at ${width}px, page view ${opened} of ${walking.length * widths.length}`;
         /*
          * The viewport has to be re-asserted after the navigation and checked, or the page
          * measures itself at Chrome's 980px fallback and reads as an overflow that is not there.
@@ -501,7 +623,14 @@ export async function sweep({ root, widths, only = [], questions }) {
 
     for (const question of questions) await question.finish?.({ poisoned });
   } catch (problem) {
-    console.error(`Could not finish: ${problem.message}`);
+    /*
+     * A TIMEOUT IS NOT A VERDICT ON ANYBODY'S MARKUP. This is the *could not look* path — 2, the
+     * same code as a missing build, a missing browser and the CDP errors this already caught — and
+     * nothing that lands here is counted as a fault or printed in a question's vocabulary. What is
+     * added is where it stopped, because the message alone says which call and that is half a
+     * diagnosis.
+     */
+    console.error(`Could not finish: ${problem.message}${where ? ` — ${where}` : ''}`);
     console.error(BY_HAND);
     chrome?.child.kill();
     server.close();
