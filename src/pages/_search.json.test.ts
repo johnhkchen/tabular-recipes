@@ -15,6 +15,7 @@
 import { describe, expect, it } from 'vitest';
 import recipes from '../generated/recipes.json';
 import { needsOf } from '../components/asks.ts';
+import { dealt } from '../components/order.ts';
 import { TARGETS } from '../components/situation.ts';
 import { buildSchedule, handsOnEvidence } from '../lib/schedule.ts';
 import { costOf, servingsOf } from '../lib/scaling.ts';
@@ -68,10 +69,19 @@ const rawFind = (recipe: RawRecipe) =>
     .toLowerCase();
 
 describe('the endpoint itself', () => {
-  it('is JSON, one entry per recipe, sorted by title', () => {
+  /*
+   * It was `sorted by title` until T-016-05, and the assertion was the alphabet spelled out.
+   * The order the endpoint ships is now the counters' own — the front of every shelf first —
+   * because the browser never sorts and this file is the last place the order is decided.
+   * src/components/order.ts holds the standard; this asserts the endpoint obeys it.
+   */
+  it('is JSON, one entry per recipe, in the shelves’ order', () => {
     expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(index).toHaveLength(all.length);
-    expect(index.map((i) => i.title)).toEqual([...index.map((i) => i.title)].sort((a, b) => a.localeCompare(b)));
+    expect(index.map((i) => i.slug)).toEqual(dealt(all));
+    expect(index.map((i) => i.title)).not.toEqual(
+      [...index.map((i) => i.title)].sort((a, b) => a.localeCompare(b)),
+    );
   });
 
   /*

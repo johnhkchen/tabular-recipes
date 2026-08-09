@@ -111,6 +111,7 @@
  */
 import recipes from '../generated/recipes.json';
 import { needsOf } from '../components/asks.ts';
+import { byShelf } from '../components/order.ts';
 import { TARGETS } from '../components/situation.ts';
 import { buildSchedule, handsOnEvidence } from '../lib/schedule.ts';
 import { type Cost, costOf, servingsOf } from '../lib/scaling.ts';
@@ -251,7 +252,18 @@ export function GET() {
         untimedCount: schedule.untimedCount,
       };
     })
-    .sort((a, b) => a.title.localeCompare(b.title));
+    /*
+     * The order the front page hands out, decided here so that every list the page draws — the
+     * matches, the ones that don't stretch, the ones nobody wrote down — is in it without the
+     * browser sorting anything. Filtering only removes rows, so the survivors keep this order.
+     *
+     * It is the order the counters are already in: the front of every shelf first, then the next
+     * thing along. src/components/order.ts holds the standard and the argument for it, including
+     * why the two other candidates were turned down. What it is NOT is `title.localeCompare`,
+     * which is what stood here and which handed a reader who turned a dial whichever sixty
+     * matching recipes start early in the alphabet.
+     */
+    .sort(byShelf(all));
 
   return new Response(JSON.stringify(index), {
     headers: { 'content-type': 'application/json; charset=utf-8' },
