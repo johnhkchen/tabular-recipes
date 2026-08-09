@@ -1295,14 +1295,17 @@
             "rib-tips",
             "smoked-chicken",
             "smoked-turkey-breast",
-            "smoked-bologna"
+            "smoked-bologna",
+            "smoked-sausage"
           ]
         },
         {
           "title": "Sauce on the table",
           "items": [
             "barbecue-sauce",
-            "barbecue-dip"
+            "barbecue-dip",
+            "alabama-white-sauce",
+            "carolina-mustard-sauce"
           ]
         },
         {
@@ -1334,6 +1337,12 @@
           "title": "Dessert",
           "items": [
             "banana-pudding"
+          ]
+        },
+        {
+          "title": "Drinks",
+          "items": [
+            "sweet-tea"
           ]
         }
       ]
