@@ -19,13 +19,24 @@ const OUT_FILE = path.join(ROOT, 'src/generated/recipes.json');
 const COUNTERS_FILE = path.join(ROOT, 'src/data/counters.json');
 
 /*
- * The corpus is written compact, because eighteen test files import it and Vite compiles a
- * module body out of it for each one — the indentation was costing about 0.44s of a 2.4s suite
- * and 1.8MB on disk, and nothing that reads the file cares about it.
+ * The corpus is written compact, because eighteen of the twenty-two test files reach it and Vite
+ * compiles a module body out of it for each one. Measured by running the suite either side of
+ * this one line, everything else held still: 2.08s -> 1.78s wall, and 4,220,467 -> 2,450,744
+ * bytes on disk. Nothing that reads the file cares about the indentation — every consumer either
+ * imports it or JSON.parses it, and the file is gitignored, so no diff ever shows it.
  *
- * `--pretty` writes the indented form back, for when the point is to open the file and read a
- * recipe. Nothing in package.json passes it, so what npm run recipes, dev, build and verify all
- * produce is the compact form; the readable one is a thing a person asks for.
+ * THE COST IS THAT A PERSON CANNOT OPEN IT AND READ A RECIPE, which is a real habit and not one
+ * to argue away. `--pretty` writes the indented form back for exactly that. Nothing in
+ * package.json passes it, so npm run recipes, dev, build and verify all produce the compact form
+ * and the readable one is a thing a person asks for:
+ *
+ *     node scripts/parse-recipes.mjs --pretty
+ *
+ * WHICH WAY ROUND THAT GOES WAS THE OPERATOR'S CALL, not this script's. Put to John on
+ * 9 August 2026 with the 0.30s and the two byte counts above, given as three options — keep
+ * compact with the flag, flip the default back to indented, or go compact and drop the flag —
+ * and the answer was keep compact, `--pretty` on demand. Flipping it later is one argument to
+ * JSON.stringify; the reason it is written this way is not.
  */
 const pretty = process.argv.includes('--pretty');
 
