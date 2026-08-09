@@ -143,6 +143,19 @@ const teaser = (slugs: RawRecipe[]) =>
     <p class="tally" aria-live="polite">Press <kbd>/</kbd> to search {dishCount} recipes</p>
   </div>
 
+  {/*
+    What put these first, said out loud.
+
+    An order the reader cannot account for is worse than the alphabet, because the alphabet at
+    least explains itself. This list is no longer A-to-Z, so the page says why in one sentence,
+    above the first card, in the words the counters use for themselves. It takes .tally's type
+    rather than a class of its own: this ticket's file list does not include src/styles/**, and a
+    sentence in the right words and the wrong size is the better half of that trade.
+  */}
+  <p class="order tally" data-order hidden>
+    Ordered the way the counters are: the front of every shelf first, then the next thing along.
+  </p>
+
   <ul class="results shelf" data-hits hidden></ul>
 
   {/*
@@ -228,13 +241,14 @@ const teaser = (slugs: RawRecipe[]) =>
   const notAtSizeCount = document.querySelector<HTMLElement>('[data-dropped-count]');
   const notAtSizeList = document.querySelector<HTMLUListElement>('[data-dropped-list]');
   const nothing = document.querySelector<HTMLElement>('.nothing');
+  const order = document.querySelector<HTMLElement>('[data-order]');
   const shelf = document.querySelector<HTMLElement>('[data-counters]');
   const tally = document.querySelector<HTMLElement>('.tally');
   const knobs = [...document.querySelectorAll<HTMLButtonElement>('[data-dial]')];
   const heads = [...document.querySelectorAll<HTMLButtonElement>('[data-situation]')];
 
   if (
-    input && hits && cannot && cannotCount && unsaidList && nothing && shelf && tally &&
+    input && hits && cannot && cannotCount && unsaidList && nothing && shelf && tally && order &&
     notAtSize && notAtSizeCount && notAtSizeList
   ) {
     const base = input.dataset.index!;
@@ -362,6 +376,7 @@ const teaser = (slugs: RawRecipe[]) =>
         cannot.hidden = true;
         notAtSize.hidden = true;
         nothing.hidden = true;
+        order.hidden = true;
         shelf.hidden = false;
         hush();
         tally.innerHTML = `Press <kbd>/</kbd> to search`;
@@ -385,8 +400,11 @@ const teaser = (slugs: RawRecipe[]) =>
        * count it twice in the sentence underneath. So a dish is shelved once, on the best shelf
        * any of its vessels reaches, and its card links to that vessel.
        *
-       * `matched` is in title order, so the plain way — "Carnitas" before "Carnitas, Instant
-       * Pot" — wins a tie, which is the right default for a reader who asked for neither.
+       * The plain way — "Carnitas" before "Carnitas, Instant Pot" — wins a tie, which is the
+       * right default for a reader who asked for neither. It used to win it by arriving first,
+       * because `matched` was in title order; it is a written rule now, because the list is in
+       * shelf order and the Instant Pot's own shelf leads with its lid. `dish` is the key that
+       * says which record is a lid: it is written on the 58 `kit:` rows and absent on the rest.
        */
       const RANK: Record<Shelf, number> = { match: 3, dropped: 2, unsaid: 1, out: 0 };
       const best = new Map<string, { item: SituationItem; where: Shelf }>();
@@ -394,7 +412,11 @@ const teaser = (slugs: RawRecipe[]) =>
         const where = shelve(item, settings, situation);
         const dish = item.dish ?? item.slug;
         const held = best.get(dish);
-        if (!held || RANK[where] > RANK[held.where]) best.set(dish, { item, where });
+        const better =
+          !held ||
+          RANK[where] > RANK[held.where] ||
+          (RANK[where] === RANK[held.where] && held.item.dish !== undefined && !item.dish);
+        if (better) best.set(dish, { item, where });
       }
 
       const passes: SituationItem[] = [];
@@ -413,6 +435,8 @@ const teaser = (slugs: RawRecipe[]) =>
       notAtSize.hidden = notAtThisSize.length === 0;
       cannot.hidden = unsaid.length === 0;
       nothing.hidden = passes.length > 0 || unsaid.length > 0 || notAtThisSize.length > 0;
+      /* The sentence belongs to the lists, so it appears when there is a list and not before. */
+      order.hidden = !nothing.hidden;
       nothing.textContent = sized
         ? 'Nothing on the shelf stretches that far. Try fewer days, or fewer people.'
         : dialsOn
@@ -438,13 +462,20 @@ const teaser = (slugs: RawRecipe[]) =>
           ]),
         ),
       );
+      /*
+       * What sixty cards costs, now that the sixty are chosen by a judgement rather than by
+       * spelling. The rest are not scattered: they are further down the same counters, in the
+       * same order, and every counter page prints its whole menu with no cap on it. So the line
+       * says where they went as well as how many — a reader who wants the tail of a shelf can
+       * reach it by clearing the box, which is one press and puts the counters back.
+       */
       if (passes.length > SHOW_PASSES) {
         const rest = passes.length - SHOW_PASSES;
         hits.append(
           more(
             dialsOn || sized
-              ? `and ${rest} more — turn a dial down, or search`
-              : `and ${rest} more — keep typing`,
+              ? `and ${rest} more, further down these shelves — turn a dial down, or search`
+              : `and ${rest} more, further down these shelves — keep typing`,
           ),
         );
       }
