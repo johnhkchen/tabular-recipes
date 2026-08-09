@@ -268,9 +268,9 @@ describe('what is in the sink', () => {
  * the collection's own answers instead of a second opinion about them.
  */
 describe('what the author said', () => {
-  it('carries the level and the reason together, on all 416 that speak, and neither otherwise', () => {
+  it('carries the level and the reason together, on all 426 that speak, and neither otherwise', () => {
     const spoken = all.filter((recipe) => recipe.slack);
-    expect(spoken).toHaveLength(416);
+    expect(spoken).toHaveLength(426);
     const wrong = all.filter((recipe) => {
       const entry = item(recipe.slug);
       return recipe.slack
@@ -291,14 +291,14 @@ describe('what the author said', () => {
     expect(index.filter((entry) => entry.slackReason === '')).toEqual([]);
   });
 
-  it('carries exactly the equipment asks.ts names, on 224 recipes, absent rather than empty', () => {
+  it('carries exactly the equipment asks.ts names, on 229 recipes, absent rather than empty', () => {
     const wrong = all.filter((recipe) => {
       const expected = needsOf(recipe.cookware);
       const got = item(recipe.slug).needs;
       return expected ? String(got) !== String(expected) : got !== undefined;
     });
     expect(wrong.map((recipe) => recipe.slug)).toEqual([]);
-    expect(index.filter((entry) => entry.needs)).toHaveLength(224);
+    expect(index.filter((entry) => entry.needs)).toHaveLength(229);
     expect(index.filter((entry) => entry.needs?.length === 0)).toEqual([]);
   });
 
