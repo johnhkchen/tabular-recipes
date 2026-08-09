@@ -408,7 +408,8 @@
         {
           "title": "Fried Rice",
           "items": [
-            "egg-fried-rice"
+            "egg-fried-rice",
+            "pork-fried-rice"
           ]
         },
         {
@@ -429,7 +430,8 @@
           "items": [
             "general-tsos-chicken",
             "sesame-chicken",
-            "orange-chicken"
+            "orange-chicken",
+            "kung-pao-chicken"
           ]
         },
         {
