@@ -365,15 +365,22 @@ describe('over the whole collection', () => {
   });
 
   /*
-   * The annotation gap, in the order it actually stands: nearly nobody has written down what a
-   * recipe leaves in the sink, most recipes cannot vouch for their standing figure, and the
-   * clock is the one thing almost every recipe does say. If this ever reverses, the filter is
-   * answering a different collection and the design deserves re-reading rather than a green run.
+   * The annotation gap, in the order it actually stands after T-016-02: most recipes cannot
+   * vouch for their standing figure, the sink has been written down for about half of them, and
+   * the clock is the one thing almost every recipe does say. The sink used to be last of the
+   * three and this assertion used to say so; annotating the bakery shelves moved it past the
+   * standing dial (354 silent against 416), so the standing figure is now the collection's
+   * weakest field, and docs/gaps/filter.md carries the re-reading that change earned.
+   *
+   * The next reversal to look for is the standing dial being annotated back under the sink —
+   * filter.md's top two fixes are both standing-dial work, so it is a live possibility rather
+   * than a hypothetical. If this line goes red, do the same thing again: re-measure, write down
+   * what the new order means for the design, and move the assertion afterwards, not instead.
    */
-  it('cannot say most often about the sink, least often about the clock', () => {
+  it('cannot say most often about the standing figure, least often about the clock', () => {
     const cannot = (id: 'standing' | 'by' | 'wash') =>
       index.filter((one) => !canAnswer(one, id)).length;
-    expect(cannot('wash')).toBeGreaterThan(cannot('standing'));
+    expect(cannot('standing')).toBeGreaterThan(cannot('wash'));
     expect(cannot('standing')).toBeGreaterThan(cannot('by'));
     expect(cannot('by')).toBeGreaterThan(0);
   });

@@ -514,3 +514,53 @@ still silent, and they are not a random 354** — seven shelves are complete and
 are between 8% and 42%. A stop picked today is picked against the shelves that answered, which is
 the exact mistake this section is recording. The next pass to annotate a whole shelf should
 re-measure this table before anyone edits `dials.ts`.
+
+### The reversal: the sink is no longer the field this site can say least about
+
+**Measured on 9 August 2026, against the same 685 recipes.** All three figures below are counts of
+recipes the dial *cannot* answer for, taken from `canAnswer()` itself rather than from the
+annotation totals above, so they are the numbers the filter actually behaves on.
+
+| dial | what it measures | cannot say, before T-016-02 | cannot say, now |
+| --- | --- | --: | --: |
+| Time you're standing there | `handsOnMinutes` | 416 — 60.7% | **416 — 60.7%** |
+| Things to wash | `washingUpCount` | 508 — 74.2% | **354 — 51.7%** |
+| On the table by | `elapsedMinutes` | 24 — 3.5% | 24 — 3.5% |
+
+**The order has swapped at the top.** For eleven months the sink was the field the site could say
+least about, and every page in this directory that ranks the gaps says so. It is now second.
+**The standing dial is the collection's weakest field, at 416 unanswered of 685** — and it did not
+get worse; the sink got better, by 154 recipes, and passed it.
+
+The standing figure's 416 is also the harder 416. `washing-up` is absent where nobody has read the
+recipe yet, and the fix is reading. `handsOnEvidence()` returns `unknown` where the *timers* do not
+support a figure, so a third of that shelf is not waiting on a reader at all — it is waiting on
+vocabulary and on prep steps that were never timed. The two are not the same kind of silence and
+should not be planned as if they were.
+
+**`dials.test.ts` asserted this order and the assertion was correct until today.** Its comment said
+that a reversal meant the filter was answering a different collection and that the design deserved
+re-reading rather than a green run. That is what this section is. The assertion has been moved to
+the order above, and its comment now names the next reversal to watch for: the standing dial being
+annotated back under the sink, which the two fixes below would begin.
+
+**Does this move the ranked list?** No — and it is worth saying why, because the ranking was made
+when the sink looked worse and it survives being re-read.
+
+- **#1 (time the 21 air-fryer prep steps) and #2 (`reduce`/`thicken` and the eleven no-cost
+  words) are both standing-dial work**, and they were already #1 and #2. The reversal does not
+  promote them; it removes the last argument for demoting them. Anyone who read the old order and
+  concluded that the sink should be served first now has the opposite reading in front of them.
+- **Together they are measured at 37 recipes** — 21 from the air fryer, 16 from the first two
+  timer words — which would take the standing dial from 416 unanswered to roughly 379 and leave it
+  still the weakest of the three by a clear margin. **One more sink pass on the scale of T-016-02
+  would not restore the old order either.** The two fields are not in a race; they are both a long
+  way behind the clock, and the ranking's actual criterion — how much shelf each fix unlocks per
+  unit of work — is untouched by which of the two is momentarily larger.
+- **Neither fix is performed here.** T-016-02 annotates recipes and records measurements; it does
+  not touch `time.ts`, `dials.ts`, or the air-fryer timers.
+
+The one thing that does change is what the top of this page should say next time it is rewritten.
+*Only the clock speaks for nearly everything* is still true. *The sink is the worst of the three*
+is not, and the coverage table dated 7 August should not be edited to hide that — it should be
+re-measured, in whole, by the pass that next has cause to.
