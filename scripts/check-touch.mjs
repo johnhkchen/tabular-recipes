@@ -7,6 +7,7 @@
  *   node scripts/check-touch.mjs                       # every page, at 375px, 390px and 768px
  *   node scripts/check-touch.mjs --width 375           # one width, and it says what that drops
  *   node scripts/check-touch.mjs / /list/ /miso-ramen/ # a few pages
+ *   node scripts/check-touch.mjs --also overflow       # both questions, one traversal
  *
  * Exits 0 if everything is reachable, 1 if something is not, 2 if it could not look.
  *
@@ -14,8 +15,13 @@
  * measured the result with a throwaway rig and then deleted it. Four of their reviews end with
  * the same sentence: nothing in the repository would notice if a later edit put a control back
  * to 24px. This is that notice. It is a sibling of check-overflow.mjs in every way — same
- * plumbing, same exit codes, no dependencies, deliberately outside `npm run verify` because it
- * needs a browser CI may not have. `npm run verify:mobile` runs both.
+ * plumbing, same walk, same exit codes, no dependencies, deliberately outside `npm run verify`
+ * because it needs a browser CI may not have.
+ *
+ * THIS FILE IS A QUESTION, NOT A SWEEP. The probe below and the words it prints are what it owns;
+ * the traversal is browser.mjs's, shared with check-overflow.mjs. Run it and its question is asked
+ * over one walk of every route; `npm run verify:mobile` runs `check-overflow --also touch`, which
+ * asks both questions on the same page loads instead of loading all 778 routes a second time.
  *
  * ---- what it claims -------------------------------------------------------
  *
@@ -29,8 +35,8 @@
  *   4. .cell--ingredient is `sticky` below 44rem and `static` above it — the pinned column is
  *      a narrow-width behaviour and must not leak onto a desktop
  *
- * Claim 4 needs a width on each side of the breakpoint, so 768px is the third width in the
- * default, where the answer must be the opposite.
+ * Claim 4 needs a width on each side of the breakpoint, so 768px is the third of the three widths
+ * in `browser.mjs`'s WIDTHS, where the answer must be the opposite.
  *
  * ---- what the third width costs, since somebody will ask ------------------
  *
@@ -50,6 +56,7 @@
  * looks perfectly ordinary until the table is wide enough to scroll under it. Nothing else on
  * the board makes that claim. What was wrong was never the cost — it was that the width did not
  * appear in the default, so a reader counting widths off the command line saw two and got three.
+ * T-017-02 finished that: both questions now take their widths from one list, in one file.
  *
  * ---- what it does not count, and why --------------------------------------
  *
@@ -73,32 +80,28 @@
  * Measuring either box alone reports a fault on one of those two and misses it on the other.
  * The union reports both correctly and needs no exemption at all.
  *
- * /list/ is empty until a plan is in localStorage, so this seeds one before loading it. A check
- * that silently skipped the busiest page on the site would be worse than no check.
+ * /list/ is empty until a plan is in localStorage, so this seeds one and loads the page again
+ * before probing it. A check that silently skipped the busiest page on the site would be worse
+ * than no check. Those are the only page loads in the walk that are not one per route per width —
+ * one extra per width, three in a full run — and they are shared: a question asked alongside this
+ * one gets its look at `/list/` as it loads, before the seed, which is the page it was reading
+ * before.
  */
-import { existsSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
-import { BY_HAND, CHROME, ROOT, launch, open, routes as routesFor, serve, viewport, watchBuild } from './browser.mjs';
+import { pathToFileURL } from 'node:url';
+import { asked, options, sweep } from './browser.mjs';
 
 /* ---- arguments ----------------------------------------------------------- */
 
-const argv = process.argv.slice(2);
-const flag = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`);
-  return i === -1 ? fallback : argv[i + 1];
-};
-const root = resolve(ROOT, flag('root', 'dist'));
-
 /*
- * Three widths, and the default says all three out loud.
+ * Widths, root and routes are parsed for every question the same way — browser.mjs's options(),
+ * whose default is the three widths in WIDTHS.
  *
  * It used to name two and run three: 768 was appended to whatever the caller asked for, so the
  * only way to learn how wide this sweep really goes was to count navigations — which is what
- * T-015-01 had to do. The third pass is kept and it is now declared. What it costs and what it
- * buys is in the header above; what it stops being is invisible.
+ * T-015-01 had to do. Then this file's own default named all three, and check-overflow's named one
+ * and took the other two off the command line. Now there is one list and both questions read it.
  */
-const widths = String(flag('width', '375,390,768')).split(',').map(Number);
-const only = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
+const { root, widths, also, only } = options(process.argv.slice(2));
 
 /** The floor, in one place, because it is the number the whole story is written around. */
 const THUMB = 44;
@@ -229,59 +232,11 @@ const PROBE = `(() => {
   return out;
 })()`;
 
-/* ---- the sweep ----------------------------------------------------------- */
+/* ---- the question -------------------------------------------------------- */
 
-if (!existsSync(root)) {
-  console.error(`No build at ${relative(ROOT, root)}/. Run: npm run build`);
-  console.error(BY_HAND);
-  process.exit(2);
-}
-if (!existsSync(CHROME)) {
-  console.error(`No browser at ${CHROME}. Set CHROME_BIN to one, or install Chrome.`);
-  console.error(BY_HAND);
-  process.exit(2);
-}
-
-const routes = only.length
-  ? only
-  : routesFor(root);
-
-/*
- * Claim 4 is a negative — the pinned column must be gone above 44rem — and a negative needs a
- * width on the far side of the breakpoint. The default has one. A caller who narrows the widths
- * past it is not doing anything wrong, but they are no longer making that claim, and a check that
- * disappears without saying so is how coverage goes missing.
- */
-if (!widths.some((w) => w > SNUG)) {
-  console.error(
-    `no width above ${SNUG}px in this run, so nothing here checks that the ingredient column ` +
-      `stops being pinned above 44rem. Add one — 768 is the default's third width.`,
-  );
-}
-
-const build = watchBuild(root);
-
-/*
- * The same refusal check-overflow.mjs makes, for the same reason: a build that moved underneath
- * the sweep served some pages without their stylesheet, and an unstyled control has none of the
- * heights this file is measuring. Nothing the run found is evidence, in either direction.
- *
- * Said from one place because it is said from two: every hundred pages, so a poisoned run stops in
- * seconds rather than after the full sweep, and once more at the end for a build that moved inside
- * the last hundred. The sentence and the exit code are the same either way.
- */
-const notEvidence = () => {
-  console.error(
-    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
-      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
-  );
-};
-
-const { server, port } = await serve(root);
-let chrome;
+let views = 0;
 let faults = 0;
-let checked = 0;
-let poisoned = false;
+let seeded = false;
 
 /** Said once per distinct fault, not once per page: 658 identical lines teach nothing. */
 const already = new Set();
@@ -292,110 +247,103 @@ const say = (key, line) => {
   console.log(line);
 };
 
-try {
-  chrome = await launch();
-  const page = await open(chrome.wsUrl);
-  const base = `http://127.0.0.1:${port}`;
-  let seeded = false;
+/** What browser.mjs's walk asks on every page it opens, and what this file says back. */
+export const question = {
+  name: 'touch',
+  probe: PROBE,
+  faults: () => faults,
 
-  sweep: for (const width of widths) {
-    const narrow = width <= SNUG;
-    const metrics = viewport(width);
-    for (const route of routes) {
-      if (!(await page.go(`${base}${route}`, metrics))) {
-        console.error(`could not hold ${route} at ${width}px — skipped`);
-        faults++;
-        continue;
-      }
-      /* The plan has to be in place before the page reads it, so seed and load again. */
-      if (route.startsWith('/list')) {
-        if (!seeded) {
-          await page.evaluate(SEED_PLAN);
-          seeded = true;
-        }
-        if (!(await page.go(`${base}${route}`, metrics))) continue;
-        await page.evaluate('new Promise((r) => setTimeout(r, 0))');
-      }
+  /*
+   * Claim 4 is a negative — the pinned column must be gone above 44rem — and a negative needs a
+   * width on the far side of the breakpoint. The default has one. A caller who narrows the widths
+   * past it is not doing anything wrong, but they are no longer making that claim, and a check
+   * that disappears without saying so is how coverage goes missing.
+   */
+  start(widths) {
+    if (widths.some((w) => w > SNUG)) return;
+    console.error(
+      `no width above ${SNUG}px in this run, so nothing here checks that the ingredient column ` +
+        `stops being pinned above 44rem. Add one — 768 is the default's third width.`,
+    );
+  },
 
-      const seen = await page.evaluate(PROBE);
-      checked++;
-      /*
-       * Said before the desktop branch returns, not after the phone checks. A third of this run
-       * is the 768px pass, and with the counter below the `continue` it printed nothing for the
-       * whole of it — a tool that looks hung for five minutes is a tool nobody runs twice.
-       */
-      if (checked % 100 === 0) {
-        console.error(`  …${checked} pages`);
-        /* The build is asked here too, not only at the end: a run reading a moving build is not
-         * evidence, and there is no reason to spend six more minutes finding that out. */
-        if (build.moved()) {
-          poisoned = true;
-          break sweep;
-        }
-      }
-
-      /* Above the breakpoint only claim 4 is being made; the rest is the desktop drawing. */
-      if (!narrow) {
-        if (seen.table?.pinned === true) {
-          say(`leak`, `LEAKS    ${width}px  ${route}  the ingredient column is still pinned above 44rem`);
-        }
-        continue;
-      }
-
-      for (const one of seen.short) {
-        say(
-          `${one.what}@${width}`,
-          `SHORT    ${width}px  ${route}  <${one.what}> is ${one.h}px, wants ${THUMB}` +
-            (one.text ? `  "${one.text}"` : '') +
-            (one.n > 1 ? `  (×${one.n} here)` : ''),
-        );
-      }
-
-      if (seen.table) {
-        if (seen.table.shortestCell !== null && seen.table.shortestCell < THUMB - 0.5) {
-          say(
-            `cell@${width}`,
-            `SHORT    ${width}px  ${route}  the shortest table cell is ${seen.table.shortestCell}px, wants ${THUMB}`,
-          );
-        }
-        if (seen.table.overflows !== seen.table.says) {
-          say(
-            `more@${width}`,
-            `LIES     ${width}px  ${route}  the table ${seen.table.overflows ? 'scrolls' : 'fits'} ` +
-              `(${seen.table.over}px past the edge) but data-more is ${seen.table.says ? 'set' : 'absent'}`,
-          );
-        }
-        if (narrow && seen.table.pinned === false) {
-          say(
-            `unpinned@${width}`,
-            `LOOSE    ${width}px  ${route}  the ingredient column is not pinned below 44rem`,
-          );
-        }
-      }
+  /* The plan has to be in place before the page reads it, so seed and load again. */
+  async prepare(page, { route, url, metrics }) {
+    if (!route.startsWith('/list')) return;
+    if (!seeded) {
+      await page.evaluate(SEED_PLAN);
+      seeded = true;
     }
-  }
-} catch (problem) {
-  console.error(`Could not finish: ${problem.message}`);
-  console.error(BY_HAND);
-  chrome?.child.kill();
-  server.close();
-  process.exit(2);
+    if (!(await page.go(url, metrics))) return false;
+    await page.evaluate('new Promise((r) => setTimeout(r, 0))');
+  },
+
+  look(seen, { route, width }) {
+    views++;
+
+    /* Above the breakpoint only claim 4 is being made; the rest is the desktop drawing. */
+    if (width > SNUG) {
+      if (seen.table?.pinned === true) {
+        say(`leak`, `LEAKS    ${width}px  ${route}  the ingredient column is still pinned above 44rem`);
+      }
+      return;
+    }
+
+    for (const one of seen.short) {
+      say(
+        `${one.what}@${width}`,
+        `SHORT    ${width}px  ${route}  <${one.what}> is ${one.h}px, wants ${THUMB}` +
+          (one.text ? `  "${one.text}"` : '') +
+          (one.n > 1 ? `  (×${one.n} here)` : ''),
+      );
+    }
+
+    if (!seen.table) return;
+    if (seen.table.shortestCell !== null && seen.table.shortestCell < THUMB - 0.5) {
+      say(
+        `cell@${width}`,
+        `SHORT    ${width}px  ${route}  the shortest table cell is ${seen.table.shortestCell}px, wants ${THUMB}`,
+      );
+    }
+    if (seen.table.overflows !== seen.table.says) {
+      say(
+        `more@${width}`,
+        `LIES     ${width}px  ${route}  the table ${seen.table.overflows ? 'scrolls' : 'fits'} ` +
+          `(${seen.table.over}px past the edge) but data-more is ${seen.table.says ? 'set' : 'absent'}`,
+      );
+    }
+    if (seen.table.pinned === false) {
+      say(
+        `unpinned@${width}`,
+        `LOOSE    ${width}px  ${route}  the ingredient column is not pinned below 44rem`,
+      );
+    }
+  },
+
+  summary({ widths, skipped }) {
+    const widthList = widths.join('px, ') + 'px';
+    const wrong = faults + skipped;
+    return wrong === 0
+      ? `\n${views} page views at ${widthList} — everything a thumb has to hit is ${THUMB}px, ` +
+          `the table says when it continues, and the pinned column stays below 44rem.`
+      : `\n${views} page views at ${widthList} — ${wrong} faults, ${already.size} distinct. ` +
+          `Each is printed once, on the first page it was seen.`;
+  },
+};
+
+/* ---- run it, if this is the file node was given -------------------------- */
+
+/*
+ * Imported for its question — `--also touch` over on check-overflow.mjs, which is what
+ * `npm run verify:mobile` runs — this file starts nothing. Given to node, it sweeps: its own
+ * question first, then whatever `--also` names, all on one traversal.
+ */
+const ELSEWHERE = {
+  overflow: new URL('./check-overflow.mjs', import.meta.url).href,
+  touch: new URL('./check-touch.mjs', import.meta.url).href,
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const questions = await asked(question, also, ELSEWHERE);
+  process.exit(await sweep({ root, widths, only, questions }));
 }
-
-chrome.child.kill();
-server.close();
-
-if (poisoned || build.moved()) {
-  notEvidence();
-  process.exit(2);
-}
-
-const widthList = widths.join('px, ') + 'px';
-console.log(
-  faults === 0
-    ? `\n${checked} page views at ${widthList} — everything a thumb has to hit is ${THUMB}px, ` +
-        `the table says when it continues, and the pinned column stays below 44rem.`
-    : `\n${checked} page views at ${widthList} — ${faults} faults, ${already.size} distinct. ` +
-        `Each is printed once, on the first page it was seen.`,
-);
-process.exit(faults === 0 ? 0 : 1);

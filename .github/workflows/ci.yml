@@ -4,8 +4,10 @@ name: Check
 #
 #   verify  — parse 685 recipes, 1,229 tests, build 710 pages. Seconds. Fails a pull request
 #             before merge rather than after, and says plainly which recipe broke.
-#   sweep   — npm run verify:mobile: two headless-Chrome passes over every built page looking for
-#             sideways scroll and tap targets under 44px. Minutes.
+#   sweep   — npm run verify:mobile: one headless-Chrome pass over every built page, asking each
+#             load both questions — does anything escape sideways, and is every tap target 44px.
+#             Minutes. It was two passes until T-017-02, one browser each, walking the same 2,334
+#             page loads twice to ask one question each time.
 #
 # The sweep is here because until T-015-04 it ran nowhere but on agents' laptops, on half-finished
 # trees, and never once on anything that shipped. A runner is also the only place it is reliable:

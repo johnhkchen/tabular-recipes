@@ -3,10 +3,11 @@
  * sideways. Writes nothing.
  *
  *   npm run build
- *   node scripts/check-overflow.mjs                       # every page, at 375px
- *   node scripts/check-overflow.mjs --width 375,390,768    # three widths
+ *   node scripts/check-overflow.mjs                        # every page, at 375px, 390px and 768px
+ *   node scripts/check-overflow.mjs --width 375            # one width
  *   node scripts/check-overflow.mjs / /list/ /miso-ramen/  # a few pages
  *   node scripts/check-overflow.mjs --shots shots/before   # PNGs + hashes, for a before/after
+ *   node scripts/check-overflow.mjs --also touch           # both questions, one traversal
  *
  * Exits 0 if nothing scrolls, 1 if something does, 2 if it could not look (no build, no
  * browser, or the build moved underneath the run) — in which case it prints how to check by
@@ -19,29 +20,28 @@
  * `npm run verify:mobile` is where it and its sibling live. Nothing here is imported by the
  * site; the build never sees this file.
  *
- * The serving and the browser talk live in scripts/browser.mjs, shared with check-touch.mjs.
+ * The serving, the browser talk and the walk itself live in scripts/browser.mjs, shared with
+ * check-touch.mjs. THIS FILE IS A QUESTION, NOT A SWEEP: the probe below, the words it prints and
+ * the shots are all it owns. Run it and it asks its question over one traversal; add
+ * `--also touch` and check-touch's question is asked on the same page loads, which is what
+ * `npm run verify:mobile` does. Either way the walk is the same walk.
  *
  * The rule it enforces, from S-004: no horizontal scroll on <body>, anywhere, at any width. A
  * surface that must scroll sideways does it inside its own container — the table already does,
  * via .table-scroll.
  */
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
-import { BY_HAND, CHROME, ROOT, launch, open, routes as routesFor, serve, viewport, watchBuild } from './browser.mjs';
+import { join, resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { ROOT, asked, options, sweep } from './browser.mjs';
 
 /* ---- arguments ----------------------------------------------------------- */
 
-const argv = process.argv.slice(2);
-const flag = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`);
-  return i === -1 ? fallback : argv[i + 1];
-};
-const root = resolve(ROOT, flag('root', 'dist'));
-const widths = String(flag('width', '375')).split(',').map(Number);
+/* Widths, root and routes are parsed for every question the same way — browser.mjs's options().
+ * `--shots` is this question's alone, so it is read here. */
+const { flag, root, widths, also, only } = options(process.argv.slice(2));
 const shots = flag('shots', null);
-const only = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
 
 /*
  * Everything one page has to say, in a single evaluate.
@@ -86,128 +86,76 @@ const PROBE = `(() => {
   };
 })()`;
 
-/* ---- the sweep ----------------------------------------------------------- */
+/* ---- the question -------------------------------------------------------- */
 
-if (!existsSync(root)) {
-  console.error(`No build at ${relative(ROOT, root)}/. Run: npm run build`);
-  console.error(BY_HAND);
-  process.exit(2);
-}
-if (!existsSync(CHROME)) {
-  console.error(`No browser at ${CHROME}. Set CHROME_BIN to one, or install Chrome.`);
-  console.error(BY_HAND);
-  process.exit(2);
-}
-
-const routes = only.length
-  ? only
-  : routesFor(root);
-
-const build = watchBuild(root);
-
-/*
- * A build that changed underneath the sweep serves some pages with their stylesheet and some
- * without, and an unstyled page has no overflow-x: auto anywhere. Whatever this run found, it is
- * not evidence — in either direction. Two tickets in S-004 chased a page reported by exactly
- * this race, so it is named rather than left to be rediscovered a third time.
- *
- * Said from one place because it is said from two: every hundred pages, so a poisoned run stops
- * in seconds rather than after the full sweep, and once more at the end for a build that moved
- * inside the last hundred. The sentence and the exit code are the same either way.
- */
-const notEvidence = () => {
-  console.error(
-    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
-      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
-  );
-};
-
-const { server, port } = await serve(root);
-let chrome;
+let views = 0;
 let failures = 0;
-let checked = 0;
-let poisoned = false;
+const manifest = [];
 
-try {
-  chrome = await launch();
-  const page = await open(chrome.wsUrl);
+/** What browser.mjs's walk asks on every page it opens, and what this file says back. */
+export const question = {
+  name: 'overflow',
+  probe: PROBE,
+  faults: () => failures,
 
-  if (shots) await mkdir(resolve(ROOT, shots), { recursive: true });
-  const manifest = [];
+  async start() {
+    if (shots) await mkdir(resolve(ROOT, shots), { recursive: true });
+  },
 
-  sweep: for (const width of widths) {
-    const metrics = viewport(width);
-    for (const route of routes) {
-      /*
-       * The viewport has to be re-asserted after the navigation and checked, or the page
-       * measures itself at Chrome's 980px fallback and reads as an overflow that is not there.
-       * page.go() does that and says whether it held.
-       */
-      if (!(await page.go(`http://127.0.0.1:${port}${route}`, metrics))) {
-        console.error(`could not hold ${route} at ${width}px — skipped`);
-        failures++;
-        continue;
-      }
-
-      const seen = await page.evaluate(PROBE);
-      checked++;
-      if (seen.scrolls || seen.loose.length > 0) {
-        failures++;
-        console.log(
-          `SCROLLS  ${width}px  ${route}  (${seen.scrollWidth}px of content in a ${seen.width}px window)`,
-        );
-        for (const one of seen.loose) {
-          console.log(`           <${one.tag}${one.cls ? ` class="${one.cls}"` : ''}> reaches ${one.right}px`);
-        }
-      }
-
-      if (shots) {
-        const shot = await page.send('Page.captureScreenshot', {
-          format: 'png',
-          captureBeyondViewport: true,
-        });
-        const name = `${width}${route.replace(/\//g, '_') || '_'}.png`;
-        await writeFile(join(resolve(ROOT, shots), name), Buffer.from(shot.data, 'base64'));
-        manifest.push(`${createHash('sha256').update(shot.data).digest('hex')}  ${name}`);
-      }
-
-      /* The build is asked here too, not only at the end: a run reading a moving build is not
-       * evidence, and there is no reason to spend seven more minutes finding that out. */
-      if (checked % 100 === 0) {
-        console.error(`  …${checked} pages`);
-        if (build.moved()) {
-          poisoned = true;
-          break sweep;
-        }
+  look(seen, { route, width }) {
+    views++;
+    if (seen.scrolls || seen.loose.length > 0) {
+      failures++;
+      console.log(
+        `SCROLLS  ${width}px  ${route}  (${seen.scrollWidth}px of content in a ${seen.width}px window)`,
+      );
+      for (const one of seen.loose) {
+        console.log(`           <${one.tag}${one.cls ? ` class="${one.cls}"` : ''}> reaches ${one.right}px`);
       }
     }
-  }
+  },
+
+  /* A debugging mode, not the gate's path: a PNG per page view and a hash of each. */
+  async after(page, { route, width }) {
+    if (!shots) return;
+    const shot = await page.send('Page.captureScreenshot', {
+      format: 'png',
+      captureBeyondViewport: true,
+    });
+    const name = `${width}${route.replace(/\//g, '_') || '_'}.png`;
+    await writeFile(join(resolve(ROOT, shots), name), Buffer.from(shot.data, 'base64'));
+    manifest.push(`${createHash('sha256').update(shot.data).digest('hex')}  ${name}`);
+  },
 
   /* No manifest off a build that moved: hashes of shots taken mid-build are the same lie. */
-  if (shots && !poisoned) {
+  async finish({ poisoned }) {
+    if (!shots || poisoned) return;
     await writeFile(join(resolve(ROOT, shots), 'hashes.txt'), manifest.join('\n') + '\n');
     console.log(`\n${manifest.length} shots and their hashes in ${shots}/`);
-  }
-} catch (problem) {
-  console.error(`Could not finish: ${problem.message}`);
-  console.error(BY_HAND);
-  chrome?.child.kill();
-  server.close();
-  process.exit(2);
+  },
+
+  summary({ widths, skipped }) {
+    const widthList = widths.join('px, ') + 'px';
+    const wrong = failures + skipped;
+    return wrong === 0
+      ? `\n${views} page views at ${widthList} — nothing scrolls sideways.`
+      : `\n${views} page views at ${widthList} — ${wrong} scroll sideways.`;
+  },
+};
+
+/* ---- run it, if this is the file node was given -------------------------- */
+
+/*
+ * Imported for its question — `--also overflow` over on check-touch.mjs — this file starts
+ * nothing. Given to node, it sweeps: its own question first, then whatever `--also` names, all on
+ * one traversal.
+ */
+const ELSEWHERE = {
+  overflow: new URL('./check-overflow.mjs', import.meta.url).href,
+  touch: new URL('./check-touch.mjs', import.meta.url).href,
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const questions = await asked(question, also, ELSEWHERE);
+  process.exit(await sweep({ root, widths, only, questions }));
 }
-
-chrome.child.kill();
-server.close();
-
-if (poisoned || build.moved()) {
-  notEvidence();
-  process.exit(2);
-}
-
-const widthList = widths.join('px, ') + 'px';
-console.log(
-  failures === 0
-    ? `\n${checked} page views at ${widthList} — nothing scrolls sideways.`
-    : `\n${checked} page views at ${widthList} — ${failures} scroll sideways.`,
-);
-process.exit(failures === 0 ? 0 : 1);

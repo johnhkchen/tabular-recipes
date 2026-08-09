@@ -1,18 +1,25 @@
 /*
- * Serving the build to a real browser, and talking to it.
+ * Serving the build to a real browser, talking to it, and walking every page of it once.
  *
  * This is the plumbing scripts/check-overflow.mjs invented and scripts/check-touch.mjs needs
  * too: a static file server that understands the build's directory-index shape, a headless
- * Chrome on a throwaway profile, a DevTools client small enough to read, and the one piece of
- * hard-won knowledge in the whole arrangement — how to make a viewport override actually take.
+ * Chrome on a throwaway profile, a DevTools client small enough to read, the one piece of
+ * hard-won knowledge in the whole arrangement — how to make a viewport override actually take —
+ * and, since T-017-02, the traversal itself.
  *
- * It knows about browsers and files. It knows nothing about overflow, tap targets, recipes or
- * this site; each checker keeps its own probe and its own opinions. Nothing here is imported by
- * the site, and `astro build` never sees this file.
+ * The traversal is here because it was written twice and run twice. Both checkers walked the same
+ * 778 routes at the same three widths to ask one question each, and the page load is what a sweep
+ * costs — the probe is under a millisecond of it. `sweep()` at the bottom of this file walks once
+ * and asks whichever questions it was handed.
+ *
+ * It knows about browsers and files. It still knows nothing about overflow, tap targets, recipes
+ * or this site; each checker keeps its own probe, its own words and its own opinions, and this
+ * file cannot tell them apart. Nothing here is imported by the site, and `astro build` never sees
+ * this file.
  */
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join, extname, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -334,3 +341,202 @@ export const viewport = (width, height = 1200) => ({
   deviceScaleFactor: 1,
   mobile: false,
 });
+
+/* ---- the walk both questions used to make separately --------------------- */
+
+/**
+ * The three widths this site is checked at, in one place because two files reach them.
+ *
+ * They used to be reached by two mechanisms: `check-overflow.mjs` defaulted to `375` and was
+ * handed the other two on the command line by `package.json`, while `check-touch.mjs` defaulted to
+ * all three and was handed none. The same three widths either way, and no reader could see that
+ * from either file. T-015-01 had to count navigations to find the third one; `3956ace` put it in
+ * `check-touch`'s default; this puts both defaults in the same line of code.
+ *
+ * 375 is the narrowest phone worth drawing for and 390 is the common one. 768 is on the far side
+ * of `snug` (44rem), which is where check-touch's fourth claim lives: the pinned ingredient column
+ * is a narrow-width behaviour and a width above the breakpoint is the only way to catch it
+ * leaking. Drop it and that claim stops being made — check-touch says so out loud when it is gone.
+ */
+export const WIDTHS = [375, 390, 768];
+
+/**
+ * The flags a sweep takes, parsed the same way for whichever question is asked.
+ *
+ * `flag` comes back with it because `--shots` belongs to one question and nothing here should
+ * pretend otherwise.
+ */
+export function options(argv) {
+  const flag = (name, fallback) => {
+    const i = argv.indexOf(`--${name}`);
+    return i === -1 ? fallback : argv[i + 1];
+  };
+  return {
+    flag,
+    root: resolve(ROOT, flag('root', 'dist')),
+    widths: String(flag('width', WIDTHS.join(','))).split(',').map(Number),
+    also: String(flag('also', '')).split(',').filter(Boolean),
+    only: argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--')),
+  };
+}
+
+/*
+ * A build that changed underneath the sweep serves some pages with their stylesheet and some
+ * without, and an unstyled page has neither an overflow-x: auto nor a 44px control on it.
+ * Whatever this run found, it is not evidence — in either direction. Two tickets in S-004 chased a
+ * page reported by exactly this race, so it is named rather than left to be rediscovered a third
+ * time.
+ *
+ * One sentence, said from one place. It was already written twice, identically, in the two
+ * checkers; now there is one walk, so there is one copy of it.
+ */
+const notEvidence = (root) => {
+  console.error(
+    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
+      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
+  );
+};
+
+/**
+ * ONE TRAVERSAL, HOWEVER MANY QUESTIONS ARE BEING ASKED OF IT.
+ *
+ * Every page in this collection used to be loaded twice: `check-overflow` walked 778 routes at
+ * three widths and exited, then `check-touch` launched a second Chrome and walked the same 2,334
+ * loads to ask its own question. The two runs came within 0.9% of one another, which is the whole
+ * argument — the load is the cost and the probe is not. §6 of `what-the-checks-cost.md` priced one
+ * load at 184.37 ms of which the probe was 0.97 ms. So the second sweep bought one extra
+ * `evaluate` per page and paid for a whole second navigation to get it.
+ *
+ * This walks once and asks each question in turn on the page that is already open. Nothing is
+ * dropped: the same routes, the same widths, the same probes, the same words, the same exit codes.
+ *
+ * A QUESTION is an object the checkers own; this file never learns what any of them mean:
+ *
+ *   name       what it is called on the command line
+ *   probe      one expression, evaluated once per page view, returning everything it needs
+ *   look       (seen, at) — say what is wrong, in its own vocabulary, and count it
+ *   faults     () — how many it has found, so the exit code can be the pair's
+ *   summary    ({ widths, skipped }) — its own last line
+ *   start?     (widths) — anything to say or make before the walk begins
+ *   prepare?   (page, at) — for a question whose page is not the page that loaded. May navigate
+ *              again; `false` means it could not get there and this page is dropped
+ *   after?     (page, at) — anything to do with the page once this question has looked
+ *   finish?    ({ poisoned }) — anything to write once the walk is over
+ *
+ * `at` is `{ route, width, metrics, url }`. Questions are asked in the order they were named, and
+ * each one gets the page as the one before it left it — so a question that re-navigates (seeding
+ * `/list/`) does it after the questions in front of it have had their look at the page as loaded.
+ *
+ * Returns the exit code, and the caller exits with it: 0 nothing found, 1 something found, 2 could
+ * not look. `2` is the one that has to survive a merge, because `ci.yml` and a dozen ticket
+ * criteria read it: no build, no browser, a CDP error, or a build that moved mid-walk.
+ */
+export async function sweep({ root, widths, only = [], questions }) {
+  if (!existsSync(root)) {
+    console.error(`No build at ${relative(ROOT, root)}/. Run: npm run build`);
+    console.error(BY_HAND);
+    return 2;
+  }
+  if (!existsSync(CHROME)) {
+    console.error(`No browser at ${CHROME}. Set CHROME_BIN to one, or install Chrome.`);
+    console.error(BY_HAND);
+    return 2;
+  }
+
+  const walking = only.length ? only : routes(root);
+  for (const question of questions) await question.start?.(widths);
+
+  const build = watchBuild(root);
+  const { server, port } = await serve(root);
+  let chrome;
+  let visited = 0;
+  let skipped = 0;
+  let poisoned = false;
+
+  try {
+    chrome = await launch();
+    const page = await open(chrome.wsUrl);
+    const base = `http://127.0.0.1:${port}`;
+
+    walk: for (const width of widths) {
+      const metrics = viewport(width);
+      for (const route of walking) {
+        const url = `${base}${route}`;
+        /*
+         * The viewport has to be re-asserted after the navigation and checked, or the page
+         * measures itself at Chrome's 980px fallback and reads as an overflow that is not there.
+         * page.go() does that and says whether it held.
+         */
+        if (!(await page.go(url, metrics))) {
+          console.error(`could not hold ${route} at ${width}px — skipped`);
+          skipped++;
+          continue;
+        }
+
+        const at = { route, width, metrics, url };
+        let dropped = false;
+        for (const question of questions) {
+          if (question.prepare && (await question.prepare(page, at)) === false) {
+            dropped = true;
+            break;
+          }
+          question.look(await page.evaluate(question.probe), at);
+          if (question.after) await question.after(page, at);
+        }
+        if (dropped) continue;
+
+        visited++;
+        /* The build is asked here, not only at the end: a run reading a moving build is not
+         * evidence, and there is no reason to spend two more minutes finding that out. Every
+         * hundred pages, so a poisoned run stops in seconds rather than after the full walk. */
+        if (visited % 100 === 0) {
+          console.error(`  …${visited} pages`);
+          if (build.moved()) {
+            poisoned = true;
+            break walk;
+          }
+        }
+      }
+    }
+
+    for (const question of questions) await question.finish?.({ poisoned });
+  } catch (problem) {
+    console.error(`Could not finish: ${problem.message}`);
+    console.error(BY_HAND);
+    chrome?.child.kill();
+    server.close();
+    return 2;
+  }
+
+  chrome.child.kill();
+  server.close();
+
+  if (poisoned || build.moved()) {
+    notEvidence(root);
+    return 2;
+  }
+
+  for (const question of questions) console.log(question.summary({ widths, skipped }));
+  const faults = questions.reduce((n, question) => n + question.faults(), skipped);
+  return faults === 0 ? 0 : 1;
+}
+
+/**
+ * The other half of a checker's `main`: which questions were asked, in the order they were named.
+ *
+ * `--also touch` on check-overflow, or `--also overflow` on check-touch, loads the other file for
+ * its question and nothing else — the loaded file starts no walk of its own, because it is not the
+ * one node was given. Asking for a question twice gets it once.
+ */
+export async function asked(own, names, elsewhere) {
+  const questions = [own];
+  for (const name of names) {
+    if (!(name in elsewhere)) {
+      console.error(`No question called "${name}". There is ${Object.keys(elsewhere).join(' and ')}.`);
+      process.exit(2);
+    }
+    const question = (await import(elsewhere[name])).question;
+    if (!questions.includes(question)) questions.push(question);
+  }
+  return questions;
+}
