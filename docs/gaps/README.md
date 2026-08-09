@@ -640,6 +640,85 @@ substring scan of a long string, run 685 × 2,000-odd times, and the same questi
 of two word *sets* — rather than to sample it. **That is a rewrite of the assertion, and it has
 not been measured, so no figure for it is offered here.**
 
+### The gate is two and a half minutes now, and here is every page that still says otherwise
+
+**Re-measured by T-017-01 on 9 August 2026.** Everything above in this section is T-015-01's survey
+of 7 August and is left exactly as it stands, for the reason [filter.md](filter.md) gives: a reader
+who arrives at an old figure has to be able to see it was true when it was taken. The second survey
+is `docs/knowledge/what-the-checks-cost.md` **§13**, and where the two disagree §13 is the one that
+was measured on the tree as it now stands.
+
+| gate | 7 August | **9 August, three consecutive runs each** |
+| --- | ---: | ---: |
+| `npm run verify` | 6.55s | **3.2s** |
+| `check-overflow`, 3 widths | 393.89s | **73.56s** |
+| `check-touch`, 3 widths | 396.53s | **72.57s** |
+| `npm run verify:mobile`, **whole** | never measured whole | **146.84s** |
+| a sweep page load | 184.92 ms | **31.3 ms** |
+
+**Three things in this section expired rather than drifted, and they are the ones to read first.**
+
+- **The 519.17s sleep lever is spent.** T-015-03 moved the settle check in front of the sleep
+  (`scripts/browser.mjs:313-314`), so a page that settles on its first read never sleeps. The lever
+  row above is the record of a ceiling that was taken, not of work still available.
+- **"Shorten the sleep instead of reordering it" is moot for the same reason**, and its 2,133 and
+  1,462 load tallies are counts from the pre-reorder loop.
+- **The load count moved with the collection.** The pair performs **4,671** page loads, not 4,263:
+  778 routes at three widths is 2,334, and `check-touch` adds one `/list/` reload per width.
+
+**§7 is not one of them.** T-017-01 ran 18 full sweeps and all 18 finished, and that is an exposure
+figure rather than a repair: `Cdp.send` (`scripts/browser.mjs:229-235`) still has no timeout and
+nothing still watches the socket for `close`. §13.7 sets the 18 against §7's nine and shows the
+result is consistent with a time-proportional fault and not with a load-proportional one, which is
+new evidence for **T-017-03** and not a reason to close anything.
+
+#### Every path carrying a stale gate figure
+
+**The list is the deliverable and it is meant to be worked from, so it says what each file says now
+and what it should say.** T-017-01 owned only the first three rows; everything below them is listed
+rather than edited, because rewriting fifty files is the wrong shape — that is why **T-015-05**
+exists, and this table is what it works from.
+
+**Corrected by T-017-01:**
+
+| path | what it said | what it says now |
+| --- | --- | --- |
+| `package.json`, the `//verify:quick — what it cannot see` key | *"That is `verify:mobile:isolated`, and it is still thirteen minutes"*; `check-menus` *"is 0.04s"* | about two and a half minutes, with the 146.84s whole-pipeline figure and a pointer to §13; `check-menus` is 0.02s |
+| `package.json`, the `//verify:mobile:isolated` key | *"same thirteen minutes"* | *"same two and a half minutes"*, with 73.56s and 72.57s named and a pointer to §13 |
+| `docs/knowledge/what-the-checks-cost.md` | §1–§12, the 7 August and 8 August surveys | **unedited.** §13 is appended below them and dated; the head of the file still opens on 6.55s and *thirteen minutes*, deliberately, because §13's whole point is that a dated figure is not corrected in place |
+
+**In this file, for whoever next has cause to re-measure it:**
+
+| line | what it says | what it should say |
+| --- | --- | --- |
+| the section head above | *"Measured by T-015-01 on 7 August 2026 against 685 recipes and 710 built pages"* | correct for its date. 695 recipes and 720 pages now |
+| the `vitest --changed` lever | *"the whole `vitest` stage: 3.92s cold, 4.52s warm, inside a 6.55s gate"*; *"all 685 `.cook` files"* | 1.52s inside a 3.2s gate, and 695 files. **The lever's verdict is unchanged** — a false green is still a false green, and there is now under two seconds on the table rather than under five |
+| the *delete the settle loop* lever | *"519.17s across the pair — 4,263 counted loads at a measured ~121.8 ms each"* | spent, not pending — see above |
+| the *sample the pages* lever | *"up to 4,263 loads"* | **4,671** loads |
+| the *shorten the sleep* lever | *"all 2,133 loads of one complete instrumented sweep, and 1,462 of another"* | moot, and those tallies are pre-reorder |
+| the `Cdp.send` paragraph | *"Three of nine full sweep attempts completed"* | still the record of the fault. Add: 18 of 18 on 9 August, unfixed — §13.7 |
+| `## Build state` | *"664 files draw a table, 664 recipes parse, 894 tests green in 11 files, 688 pages build"* | S-007's, and already banded as a decision in *Needs an argument* below. Today: **695 · 1,293 in 24 · 720** |
+| *Needs an argument*, the last row | *"against today's 685 · 1,229 in 21 · 710 · 930 · 661 · 177 · 58"* | **695 · 1,293 in 24 · 720 · 940 · 671 · 341 · 58** — every one re-counted on 9 August except the last, which has not moved |
+
+**Outside this ticket's ownership. Nothing below was touched.**
+
+| path | what it says | what it should say |
+| --- | --- | --- |
+| `.github/workflows/ci.yml:5` | *"verify — parse 685 recipes, 1,229 tests, build 710 pages"* | 695 recipes, 1,293 tests, 720 pages |
+| `scripts/browser.mjs:250` | *"measured at 121.76ms and two thirds of a page load"* | true as the reason T-015-03 made the change, and a reader can take it for the cost of a load today. A load is now about 31 ms and the sleep is not in it |
+| `vitest.config.ts:33` | *"All four report 22 files and 1,250 tests passing"* | a dated A/B record of T-015-06's own measurement. 24 files and 1,293 tests now |
+| `package.json`, the `//verify:quick` key | *"bare, it runs all 21 and costs about four seconds more"*; *"a full 685-file recipe check"*; 2.85 / 2.90 / 2.94s | 24 files and 695 files. **The 2.9s figure was not re-measured by T-017-01** and should be re-run rather than adjusted |
+| `docs/active/stories/S-015-where-the-checking-happens.md:11, 19, 20, 26, 27, 49` | *"fifteen minutes"*, 14.80s, 918.46s, 468.91s, 436.90s, 4,263 loads, 511.56s, *"56% of all sweep time"* | superseded twice — first by the 7 August survey, now by §13. The story's ordering of the work still holds; none of its numbers do |
+| `docs/active/stories/S-017-stop-paying-for-the-old-gate.md:24-30` | 3.30s, 70.70s, 71.35s, 142.05s, 30.29 ms — each a single run | **all four confirmed in direction**; three are 2–4% optimistic against three consecutive runs at load 3–12. §13.2 gives the corrected figures |
+| `docs/active/tickets/T-015-02:14` | *"without costing anyone fifteen minutes"* | about two and a half minutes |
+| `docs/active/tickets/T-015-05:15, 56` | *"the fifteen-minute one"*; *"one run on 9 August 2026 put the sweep pair at 142s"* | the ticket already says to quote T-017-01's figure. It is 146.13s as a sum of the two sweeps and 146.84s as a pipeline |
+| `docs/active/tickets/T-015-06:14` | *"about two seconds of a fifteen-minute problem"* | about 1.5 seconds of a two-and-a-half-minute one — which sharpens that ticket's own point rather than blunting it |
+| `docs/active/tickets/T-017-02:48` | *"§5 counted 2,133 `go()` calls against `2130 page views` printed"* | 2,337 against 2,334. The mechanism it cites is unchanged and was re-counted — §13.5 |
+| `docs/active/work/**` — 13 files, including `T-015-01/review.md`, `T-015-03/review.md`, `T-015-04/research.md` and `T-016-03/review.md` | the figures each attempt measured at the time | **not to be corrected.** They are dated records of what was true when the work was done, which is the same rule §13 is written under |
+
+**One near-miss, checked and cleared:** [filter.md](filter.md)'s four *fifteen minutes* are the
+standing dial's stop, not the gate. Nothing in that file quotes a checking cost.
+
 ## Recorded and closed
 
 Two entries S-009 finished with, and three more the whole-season read found already closed. They are
