@@ -29,7 +29,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join, relative, resolve } from 'node:path';
-import { BY_HAND, CHROME, ROOT, launch, open, pages, serve, viewport, watchBuild } from './browser.mjs';
+import { BY_HAND, CHROME, ROOT, launch, open, routes as routesFor, serve, viewport, watchBuild } from './browser.mjs';
 
 /* ---- arguments ----------------------------------------------------------- */
 
@@ -101,9 +101,7 @@ if (!existsSync(CHROME)) {
 
 const routes = only.length
   ? only
-  : pages(root)
-      .sort()
-      .map((file) => '/' + relative(root, file).replace(/index\.html$/, ''));
+  : routesFor(root);
 
 const build = watchBuild(root);
 

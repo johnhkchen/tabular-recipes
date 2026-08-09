@@ -12,9 +12,9 @@
  */
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
-import { readdirSync, statSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join, extname, resolve } from 'node:path';
+import { join, extname, relative, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { mkdtemp } from 'node:fs/promises';
 
@@ -87,6 +87,35 @@ export function pages(dir, found = []) {
     else if (entry.name.endsWith('.html')) found.push(path);
   }
   return found;
+}
+
+/**
+ * Every route a sweep has to visit, which is not the same as every page it built.
+ *
+ * T-016-04 gave each dish one page carrying a pane per vessel it was written for, and every pane
+ * past the first is `hidden` the moment the page's own script runs. A sweep that visits only
+ * `/pot-roast/` therefore never measures the Instant Pot's table — seven columns, the widest in
+ * the collection, and so exactly the one worth measuring at 375px. Seventeen of the 58 vessels
+ * are wider than the dish they sit under.
+ *
+ * So a page with more than one pane contributes one route per pane, the first without a fragment
+ * because that is the one the page opens on. `src/components/Vessels.astro` reads `location.hash`
+ * on load, so the fragment is what selects the pane; the server never sees it.
+ *
+ * Read off the built HTML rather than off the recipes, so a switcher added later is swept without
+ * anybody having to remember this function exists.
+ */
+export function routes(dir) {
+  const out = [];
+  for (const file of pages(dir).sort()) {
+    const route = '/' + relative(dir, file).replace(/index\.html$/, '');
+    out.push(route);
+    const panes = [...readFileSync(file, 'utf8').matchAll(/data-vessel-pane="([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    for (const pane of panes.slice(1)) out.push(`${route}#${pane}`);
+  }
+  return out;
 }
 
 /*
@@ -239,8 +268,27 @@ export async function open(wsUrl) {
    * One navigation, and both of the things it holds are given back afterwards: the load watcher is
    * removed and the fallback timer cleared, in a `finally` so a throw out of Page.navigate cannot
    * leak either. Between navigations the Page.loadEventFired count is 0; during one it is 1.
+   *
+   * WHEN ONLY THE FRAGMENT MOVES, THERE IS NO LOAD TO WAIT FOR. `/carnitas/` to
+   * `/carnitas/#vessel-instant-pot` is a same-document navigation: the browser fires hashchange
+   * and moves the scroll position, and never fires `load`. Waiting for one costs the whole
+   * 8-second fallback, and routes() emits those fragments directly after the page they belong
+   * to — 58 of them, at three widths, which is 23 minutes of sitting still. So the URL on screen
+   * is remembered, and a move that only changes the fragment goes via about:blank, which makes
+   * the next one a real navigation with a real load event. Two extra loads of an empty document
+   * per fragment; the alternative was a sweep three times as long.
    */
+  let showing = null;
+
   const navigate = async (url) => {
+    const sameDocument =
+      showing !== null && showing.split('#')[0] === url.split('#')[0] && showing !== url;
+    if (sameDocument) await navigateTo('about:blank');
+    await navigateTo(url);
+    showing = url;
+  };
+
+  const navigateTo = async (url) => {
     let watcher;
     let fallback;
     const loaded = new Promise((done) => {

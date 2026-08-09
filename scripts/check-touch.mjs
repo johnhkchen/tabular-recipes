@@ -78,7 +78,7 @@
  */
 import { existsSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
-import { BY_HAND, CHROME, ROOT, launch, open, pages, serve, viewport, watchBuild } from './browser.mjs';
+import { BY_HAND, CHROME, ROOT, launch, open, routes as routesFor, serve, viewport, watchBuild } from './browser.mjs';
 
 /* ---- arguments ----------------------------------------------------------- */
 
@@ -197,16 +197,32 @@ const PROBE = `(() => {
 
   const out = { short: [...worst.values()].sort((a, b) => a.h - b.h) };
 
-  const scroller = document.querySelector('.table-scroll');
+  /*
+   * THE TABLE ON SCREEN, NOT THE FIRST ONE IN THE MARKUP.
+   *
+   * One table per page held until T-016-04 gave 45 dishes a pane per vessel they were written
+   * for, and every pane past the first is hidden. Three of the four questions below were asked
+   * of the document — querySelector('.table-scroll'), every td.cell on the page, the first
+   * .table-well — and a cell in a display:none subtree measures 0px, so every one of those 45
+   * pages reported a 0px tap target that no thumb was ever going to miss. Worse, on a page opened
+   * at a vessel fragment the scroller and the well could be two different tables, which is a
+   * comparison of one table's overflow against another table's cue.
+   *
+   * So all four are asked of one table: the first scroller a reader can actually see, and the
+   * well, cells and ingredient column inside it.
+   */
+  const onScreen = (el) => el && !el.closest('[hidden]') && el.getBoundingClientRect().width > 0;
+  const scroller = [...document.querySelectorAll('.table-scroll')].find(onScreen);
   if (scroller) {
-    const cells = [...document.querySelectorAll('td.cell')];
-    const ingredient = document.querySelector('.cell--ingredient');
+    const well = scroller.closest('.table-well');
+    const cells = [...scroller.querySelectorAll('td.cell')];
+    const ingredient = scroller.querySelector('.cell--ingredient');
     const room = scroller.scrollWidth - scroller.clientWidth;
     out.table = {
       shortestCell: cells.length ? round(Math.min(...cells.map((c) => c.getBoundingClientRect().height))) : null,
       overflows: room > UNSEEN,
       over: room,
-      says: document.querySelector('.table-well').hasAttribute('data-more'),
+      says: well ? well.hasAttribute('data-more') : false,
       pinned: ingredient ? getComputedStyle(ingredient).position === 'sticky' : null,
     };
   }
@@ -228,9 +244,7 @@ if (!existsSync(CHROME)) {
 
 const routes = only.length
   ? only
-  : pages(root)
-      .sort()
-      .map((file) => '/' + relative(root, file).replace(/index\.html$/, ''));
+  : routesFor(root);
 
 /*
  * Claim 4 is a negative — the pinned column must be gone above 44rem — and a negative needs a
