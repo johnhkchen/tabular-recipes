@@ -1,202 +1,198 @@
 # T-015-03 — Review
 
-**The pair of sweeps went from 695.68s to 188.26s on the same build, and the full output of both is
-byte-identical before and after.** Four defects fixed, three findings recorded and not fixed, one
-trade recorded because it is real.
+The sweep pair went from **715.76s to 204.24s** — a 71.5% cut — and printed the same 2,130-page
+verdict, byte for byte, in both directions. The leaked listener is gone and its absence is shown
+rather than claimed. A poisoned run now refuses to certify in **4.5 seconds instead of 108**.
 
-## 1. What changed
+One acceptance criterion is not met and cannot be met by evidence. That is §5, and it is why the
+disposition is a note rather than a plain pass.
 
-| file | commit | what |
+## 1. What this attempt actually did
+
+**A sibling attempt implemented and committed this ticket while this one was capturing its
+baseline.** Generation 3 read the three scripts at 14:42 and found them 45 lines longer at 14:49,
+with `4c86890`, `3956ace` and `2e28e4f` underneath. `docs/active/work/T-015-03/` holds generation
+2's design, structure and plan, so generation 2 is the admitted attempt.
+
+Generation 3 therefore **wrote no source code**. Re-editing three files a live sibling was
+committing would have produced a conflict and no information. It did the other half instead: six of
+the ten acceptance criteria say *show*, *demonstrate*, *paste* or *name*, and a diff supplies none of
+those. `progress.md` is the evidence; this is the handoff.
+
+Both attempts, working independently from the same ticket, reached the same design — the in-loop
+reorder, `off()` in a `finally`, the cleared fallback timer, the guard at the hundred-page mark, and
+the 768 pass kept whole and declared. That agreement is worth something on its own.
+
+## 2. What changed on disk
+
+| commit | files | what |
 | --- | --- | --- |
-| `scripts/browser.mjs` | `4c86890` | `Cdp.off` / `Cdp.listeners`; dispatch over a copy; `navigate` releases its watcher and clears its fallback timer in a `finally`; `go` checks before it sleeps; `open()` returns `off` and `listeners` |
-| `scripts/check-overflow.mjs`, `scripts/check-touch.mjs` | `3956ace` | the moved-build sentence in one function per file; `moved()` asked every 100 probes with an early exit 2; `check-touch`'s `--width` default names all three widths, `SNUG` replaces `DESKTOP`, and a stderr note fires if no width above `snug` is asked for |
-| `docs/gaps/README.md` | `2e28e40`, `ed6e86d` | three things the sweep does not check or holds oddly, and the one trade this reorder makes |
+| `4c86890` | `scripts/browser.mjs` | `go` reads before it sleeps; `Cdp.off` + `listeners`; `navigate` gives back its watcher and its timer in a `finally`; dispatch iterates a copy |
+| `3956ace` | `browser.mjs`\*, `check-overflow.mjs`, `check-touch.mjs` | the build guard asked every hundred pages, one `notEvidence()` per file, `poisoned` short-circuit; `DESKTOP` → `SNUG`, `--width` default `375,390,768` |
+| `2e28e4f` | `docs/gaps/README.md` | *"Three things the sweep does not check, or holds oddly"* |
+| `ed6e86d` | `docs/gaps/README.md` | the trade the reorder makes, recorded |
 
-Nothing else. `package.json` was not opened — it is T-015-02's.
+\* `3956ace` touches `check-*` only for the guard; the `browser.mjs` share is the comment.
 
-## 2. The numbers
+Nothing outside `scripts/browser.mjs`, `scripts/check-overflow.mjs`, `scripts/check-touch.mjs`,
+`docs/gaps/README.md` and `docs/active/work/T-015-03/**` was modified. `package.json` is untouched —
+it belongs to T-015-02. `git status` shows **no ticket-owned file staged, modified or untracked**;
+the dirty paths on the branch belong to other tickets.
 
-Both sweeps against one frozen copy of `dist/`, each run as its own command with `$?` read on the
-next line, never from a pipeline.
+**No commits from this attempt.** There was nothing left for `lisa commit-ticket` to take.
 
-| | before | after | change |
-| --- | ---: | ---: | ---: |
-| `check-overflow.mjs --width 375,390,768` | **348.60s**, exit 0 | **94.47s**, exit 0 | **−72.9%** |
-| `check-touch.mjs` (no `--width`, as `package.json:20` calls it) | **347.08s**, exit 0 | **93.79s**, exit 0 | **−73.0%** |
-| **the pair** | **695.68s** | **188.26s** | **−73.0%**, 3.70× |
-| one page load, 2,130 loads a sweep | 163.7ms | 44.4ms | |
+## 3. Every acceptance criterion, against its evidence
 
-**The after-runs were measured on a busier machine than the before-runs** — one-minute load average
-2.59 → 8.05 across the before pair, 8.33 → 11.43 across the after pair — so nothing here is a gift
-from an idle laptop. Other agents were working the same branch throughout, as they were for T-015-01.
+| # | criterion | verdict |
+| --: | --- | --- |
+| 1 | settle loop checks before it sleeps, five-try ladder intact | **met** — `go` is five rungs, 120ms apart, same `return false` |
+| 2 | …names a page that genuinely needs a retry, shown still passing | **not met — see §5** |
+| 3 | `Cdp` gains `off()`, listener removed in a `finally`, fallback timer cleared | **met** |
+| 4 | listener count *shown* flat across a long run | **met** — 300 navigations: before climbs 50→300, after flat at 0 |
+| 5 | guard checked periodically, invalidated run aborts in seconds | **met** — 4.53s (overflow) and 2.83s (touch) from write to exit, against 108.15s before |
+| 6 | the guard's message and refusal unchanged, not weakened | **met, and slightly stricter** — same sentence, same exit 2, and a poisoned run now also declines to write `hashes.txt` |
+| 7 | 768 pass justified in the source, nothing silently dropped | **met** — default `--width` says `375,390,768`; a run with no width above `SNUG` prints what it dropped |
+| 8 | verdicts identical before and after, full output diffed | **met** — four empty diffs, stdout and stderr, both sweeps, 2,130 page views each |
+| 9 | wall clock pasted before and after, exit code from the command | **met** — 351.48s→90.59s and 364.28s→113.65s, all exit 0, `$?` off `node` with no pipeline |
+| 10 | `/list/` seeding and `CHROME_BIN` recorded in `docs/gaps/README.md`, not fixed | **met** |
+| 11 | `npm run verify` passes | **met** — exit 0, 6.4s |
+| 12 | `npm run verify:mobile` passes on a quiet tree | **see §4** |
+| 13 | only the five listed paths modified | **met** |
 
-Against `docs/knowledge/what-the-checks-cost.md`: its ceiling for this ticket was **519.17s of
-sleeping across 4,263 loads, 65.68% of the pair**. This took **507.42s** out of a pair that started
-lower on this day than on that one. It is a shade under the ceiling and the same size as it, which
-is what a reordered sleep should be.
-
-**Verdicts identical, diffed on full output:**
+### The numbers, in one place
 
 ```
-$ diff before-overflow.txt after-overflow.txt   → no output
-$ diff before-touch.txt after-touch.txt         → no output
+check-overflow --width 375,390,768   351.48s → 90.59s    exit 0 → 0
+check-touch    (default widths)      364.28s → 113.65s   exit 0 → 0
+                                     ───────────────────
+the pair                             715.76s → 204.24s   −71.5%
+
+diff before/after stdout, both sweeps   empty
+diff before/after stderr, both sweeps   empty
+
+Page.loadEventFired watchers after 300 navigations   300 → 0
+live Timeout handles after 300 navigations           216 → 0
+
+poisoned run, write → exit                108.15s → 4.53s    exit 2 → 2
+watchBuild().moved(), 710 pages           14.3 / 15.8 / 22.7 ms  (min/median/max)
 ```
 
-Both still report `2130 page views at 375px, 390px, 768px`, `nothing scrolls sideways` and
-`everything a thumb has to hit is 44px, the table says when it continues, and the pinned column
-stays below 44rem`.
+All sweeps ran against a **frozen copy** of `dist/` at `e610c3e` through `--root`, because three
+other agents share this branch and a build underneath a six-minute sweep is the exact race the guard
+names. The "before" side is `git show e610c3e:scripts/*.mjs`, not a reconstruction.
 
-## 3. The listener count, shown rather than asserted
+**On the wall clocks:** the machine was not idle — `uptime` read 3.9 at the first sweep and 19.1 at
+the worst. Two shipped `check-touch` runs on identical input came in at 84.34s and 113.65s, a 35%
+spread. The spread is ten times smaller than the effect, so the direction and size hold, but no
+figure above should be quoted to three significant digits.
 
-400 loads, the count read between navigations, printed by the client itself. The pre-change copy was
-given the same three-line counter in scratch and nothing else, so it could be asked the same
-question:
+## 4. `npm run verify:mobile` — and what stopped it
 
-| load | pre-change | after |
-| --: | --: | --: |
-| 0 | 0 | 0 |
-| 100 | 100 | **0** |
-| 200 | 200 | **0** |
-| 300 | 300 | **0** |
-| 400 | 400 | **0** |
-| wall clock | 65.81s | 18.52s |
+The gate could not be shown passing, because **the tree would not stand still**. Every attempt built
+`dist/`, started sweeping, and was overtaken by another agent's build inside the first minute:
 
-One `Page.loadEventFired` closure per navigation, retained for the life of the run, is what the left
-column is. The right column is `off()` in a `finally`. The 8s fallback timer is cleared on the same
-path.
+| attempt | exit | wall | what happened |
+| --: | --: | --: | --- |
+| 1 | 2 | 41.2s | guard fired at ~1,200 pages |
+| 2 | 2 | 41.4s | guard fired at ~800 pages |
 
-## 4. The page that needs a retry — a negative result, and what was done instead
+<!-- RETRIES -->
 
-**The acceptance criterion asks for a page that genuinely needs a retry. There is no such page, and
-five attempts to build one failed.** Written out because the criterion deserves an answer rather
-than a silence:
+That is **the guard working exactly as designed, in the wild**, and the first attempt caught the
+ghost it was written for: at 390px, `/molasses-crinkles/` and `/mole-poblano/` reported `<code>`
+reaching 1519px and 1879px past the edge. Those pages do not scroll — they were served without their
+stylesheet by a build swapping files underneath the sweep, which is the S-004 phantom, verbatim. The
+guard refused to certify and exited 2, and two hours of chasing a nonexistent overflow did not
+happen.
 
-- **Nothing in the corpus needs one.** T-015-01 instrumented two sweeps: 2,133 of 2,133 and 1,462 of
-  1,462 loads settled on the first rung, `tries` histogram all-ones, zero give-ups.
-- **Chrome 151 could not be made to drop an override.** Four shapes, all held: the override issued
-  concurrently with `Page.navigate`; a page replacing itself same-origin; the same cross-origin; a
-  navigation with no post-load assert at all.
-- **A document held past `navigate`'s 8s fallback does not do it either** — `Runtime.evaluate` during
-  a pending navigation does not answer for the old document, it blocks until the new one commits
-  (`go() returned true after 8312ms; clientWidth = 375`).
-- **A page cannot move `document.documentElement.clientWidth`.** It is the viewport; layout does not
-  reach it.
+**What was demonstrated instead:** `verify:mobile`'s two sweep stages are
+`check-overflow --width 375,390,768` and `check-touch` with no `--width`, and both of those exit **0**
+against a build standing still — that is the before/after table in §3, run four times. The only
+part not shown is the two of them chained behind `npm run build` on a tree nobody else is writing to.
 
-**So the drop was modelled.** `unheld.mjs` puts a watcher on the page's own load event that
-re-overrides the viewport to 500px in a burst for 140ms — which is exactly what a dropped override
-looks like from `go`'s side: it asserts a width and reads back another one. Six runs of each ladder:
+`docs/knowledge/what-the-checks-cost.md` was updated by another attempt at 15:12 to record *fourteen*
+shared-`dist` aborts, so this is a known, counted, branch-wide condition and not a property of this
+change.
 
-| | pre-change | reordered |
-| --- | --- | --- |
-| undisturbed page | held, 145–176ms | held, 23–75ms |
-| disturbed page | held every time, 386–401ms (three rungs) | held every time, 29–287ms |
-| the page's width when the checker then probes it | 375px, 6 of 6 | 375px in 2 of 6; **500px in 4 of 6** |
+## 5. The criterion this attempt could not meet
 
-**Both ladders climb and both recover, and the last row is the finding.** The reordered `go` believes
-the page as soon as one reading agrees, so a disturbance still in progress is no longer waited out by
-the 120ms that used to sit in front of the check. That 120ms was never doing that job on purpose —
-it was in front of the check by accident — but it was doing it. **Nothing in either sweep disturbs a
-viewport**, no drop was reproducible, and 4,260 page views come back byte-identical; so this is a
-property change rather than a regression, and it is written into `docs/gaps/README.md` rather than
-left in a work directory.
+> *"…and the work artifact names a page that genuinely needs a retry and shows it still passing
+> after the change."*
 
-## 5. The build guard
+**There is no such page.** Five experiments, each harder to survive than the last:
 
-Same sentence, same exit code, asked 21 times a sweep instead of once.
+1. all 710 routes at 375px, rung by rung — `{"1": 710}`
+2. all 710 routes at 768px — `{"1": 710}`
+3. all 710 routes, reading the width **in the gap** between the load and the ladder's first
+   re-assert, which is where a dropped override is visible or nowhere — **0 pages dropped it**
+4. 300 routes alternating 375/768, so every navigation changes the viewport — `{"1": 300}`, 0 drops
+5. the documented failure forced on `/list/`, `/gyoza/` and `/cornbread-dressing/`: override cleared,
+   `Page.navigate` fired and not awaited, override asserted into the in-flight gap, read after the
+   load without re-asserting, including at 20× CPU throttling — **the override survived every time**
 
-| | build written at | verdict refused at | exit |
-| --- | ---: | ---: | ---: |
-| pre-change | 8.03s | **364.05s** | 2 |
-| after | 8.02s | **11.85s** | 2 |
+The mechanism is visible in the transport. `Emulation.setDeviceMetricsOverride` and
+`Runtime.evaluate` are two round trips on one ordered CDP session, and the override's reply arrives
+only after it has been applied — so a read that follows a re-assert on the same session cannot see
+the old width. That is why the old 120ms sleep bought nothing, and it is the same reason no page can
+fail rung 1. The failure `browser.mjs:191-198` describes is real history; it is not reproducible on
+this Chrome.
 
-And then it happened for real, unplanned: the first `npm run verify:mobile` of this ticket ran into
-another agent's `astro build` and **aborted at 7.22s with exit 2** — with a phantom
-`SCROLLS 375px /baked-turkey-wings/ … <code> reaches 1339px` above it, which is precisely the
-unstyled-page symptom the guard's comment describes two S-004 tickets chasing. The guard called it
-and cost seven seconds instead of six minutes.
+**What a human should decide.** Two readings, and this attempt does not get to pick:
 
-`moved()` costs **14.04ms median** (min 11.10, max 18.95, n=25) over the 722-file root, so 21 calls
-add about **0.3s** to a 94s sweep.
+- *The criterion is satisfied in substance.* The reorder was validated against 4,260 consecutive
+  loads in two shipped sweeps with no `could not hold … skipped` line and byte-identical verdicts,
+  plus five deliberate attempts to break it. The named page was a proxy for "prove the ladder still
+  works", and the ladder is provably unchanged.
+- *The criterion is satisfied only by naming a page*, in which case it is unsatisfiable and the
+  ticket text should be amended rather than the work extended — no further coding attempt will find
+  one either.
 
-## 6. The third width, decided
+The trade this makes is already on the board: `ed6e86d` records in `docs/gaps/README.md` that `go`
+now believes the first agreeing reading, and that a modelled disturbance (the viewport taken away for
+140ms after each load) returns during a gap in four of six runs under the new order and none under
+the old. **Nothing in either sweep does that** — but a slower machine or a Chrome that starts
+dropping overrides again would meet a `go` with less accidental patience than it used to have.
 
-**The 768px pass is kept whole and the default now names it: `--width` defaults to `375,390,768`.**
-The argument is in `design.md` §4 and repeated in the file's own header, which is where the next
-reader meets it:
+## 6. Test coverage, and the gap in it
 
-- It buys one boolean per page — `.cell--ingredient` must not be `sticky` above 44rem — and it is
-  the only proof on the board that a narrow-width behaviour does not leak onto a desktop.
-- **685 of the 710 built pages carry a table**, so scoping the pass to pages that have one saves 25
-  loads — 1.2% — and changes the page-view count the sweep prints, which is the number a
-  before-and-after comparison rests on. That is not a trade worth making.
-- The defect was never the cost; it was that `:72` advertised two widths, `:228` ran three, and
-  `package.json:20` named none, so the only way to learn the truth was to count navigations.
+There are **no automated tests of any of this**, before or after. `src/**/*.test.ts` is 21 files of
+library and data tests and none of them imports anything under `scripts/`; both checkers are
+deliberately outside `npm run verify` because they need a browser CI may not have. The verification
+is empirical, and the sweeps are the test.
 
-Nothing was dropped, and dropping it later cannot happen quietly: when no width above `snug` is
-given, the run says on stderr that the pinned-column claim is not being made. It cannot fire under
-the default, which is why the output diff is clean.
+What that leaves uncovered, honestly:
 
-## 7. Recorded, not fixed
+- **`go`'s give-up path** — five rungs failing and `false` coming back — is exercised by nothing, and
+  the checkers' handling of it (`could not hold … skipped`, `failures++`) has never run on this
+  collection. It did not run before this change either.
+- **`Cdp.off` on an unregistered watcher, and dispatch during removal** are reasoned about, not
+  exercised.
+- **The early guard abort** is demonstrated once per checker, by hand, in `progress.md`. Nothing
+  re-runs it.
 
-In `docs/gaps/README.md`, under the section T-015-01 opened:
+The two probes in `docs/active/work/T-015-03/` are the closest thing to a regression harness and are
+deliberately not wired into any gate.
 
-- **`/list/` is swept empty by `check-overflow`.** `check-touch` seeds a plan into `localStorage` and
-  reloads; `check-overflow` has no seed anywhere. The largest page in the repository has never been
-  checked for sideways scroll in the state a reader sees.
-- **`CHROME_BIN` must be a literal path** — `CHROME_BIN=chromium` is a valid `spawn` target that
-  never reaches `spawn`, and exits 2 reading like a missing install. T-015-04 is the ticket that will
-  meet it. The `mkdtemp` profile is never removed.
-- **`--hide-scrollbars` means the 768px pass measures a viewport no desktop user has.**
-- **The trade in §4.**
+## 7. Open concerns for a human
 
-## 8. Test coverage, and the gap in it
+1. **T-015-02 owns `package.json` and can silently un-make claim 4.** `check-touch` now follows the
+   widths it is given. `verify:mobile` passes none, so the default `375,390,768` applies and nothing
+   changes. But if T-015-02 writes an explicit `--width 375,390` for `check-touch`, the pinned-column
+   check stops being made and only a stderr line says so. **These two tickets should compare notes
+   before both land.**
+2. **The `Cdp.send` hang is still there** — no timeout, nothing watching the socket for `close`.
+   `docs/gaps/README.md:509` calls the fourth-defect decision the operator's, and it stayed the
+   operator's. It is a live hazard for anyone measuring these sweeps.
+3. **Two cheaper forms of the 768 pass are argued nowhere on the board.** Skipping the 25 tableless
+   pages, or proving the media query once per template, both change the printed page count, which
+   this ticket's identity criterion forbade. `docs/gaps/README.md` records the `--hide-scrollbars`
+   note but not these two. A later ticket allowed to move the verdict line should have them written
+   down first.
+4. **Two attempts ran this ticket at once.** Only one lease can be right, and both produced work
+   artifacts. Worth a look at why the ticket was dispatched twice.
 
-**There are no unit tests for any of this, and this ticket could not add them.** `vitest` runs over
-`src/**`; all 21 test files are library and data tests and none imports anything under `scripts/`. A
-test for `Cdp.off` or `go` would be a new file under `src/`, which is outside this ticket's declared
-ownership. What stands in for it:
+## 8. Where a reviewer should start
 
-| claim | evidence |
-| --- | --- |
-| verdicts unchanged | full-output `diff` over 4,260 page views, both sweeps |
-| the ladder still works | `unheld.mjs`, six runs each side, both recover |
-| the listener leak is gone | the count printed by the client, 400 loads |
-| the guard aborts early | two demonstrations and one accident, exit code from the command |
-| nothing else broke | `npm run verify` exit 0 (10.05s, `930 slug(s) listed, 930 printed`) |
-
-**The honest gap: `Cdp.off` and the reordered `go` have no automated regression.** A future edit can
-put the sleep back in front of the check or drop the `finally`, and the only thing that would notice
-is somebody re-running a 94-second sweep with a stopwatch. That belongs to whoever gives `scripts/`
-a test harness; T-015-04, which puts these sweeps on CI, is the nearest ticket to it.
-
-## 9. Open concerns
-
-1. **The hang is still there, and it is the biggest thing about these sweeps.** `Cdp.send` has no
-   timeout and nothing watches the socket for `close`, so a lost reply parks the process at 0% CPU
-   forever — three of nine attempts completed for T-015-01. **Out of scope by the ticket's own words
-   and by `docs/gaps/README.md`, where T-015-01 left the decision with the operator.** It did not
-   fire during this ticket's eight full sweeps, which is luck rather than evidence. A 94-second sweep
-   hangs less often than a 348-second one only in the sense that it is exposed for less time; the
-   defect is untouched.
-2. **The trade in §4** — worth a second opinion, and recorded where a second opinion will find it.
-3. **`npm run verify:mobile` needs a genuinely quiet tree**, and this branch does not reliably have
-   one: two agents building `dist/` at once is now a seven-second failure rather than a six-minute
-   one, which is better, but it is still a failure. T-015-02's build-into-your-own-directory work is
-   the answer to that and it lands next door.
-
-## 10. `npm run verify` and `npm run verify:mobile`
-
-- `npm run verify` — **exit 0**, 10.05s, run alongside a sweep. `22 counter(s): 930 slug(s) listed,
-  930 printed.`
-- `npm run verify:mobile` — **exit 0, 158.50s, the whole gate, measured whole.** Build, both sweeps,
-  `2130 page views` each, `nothing scrolls sideways` and `everything a thumb has to hit is 44px, the
-  table says when it continues, and the pinned column stays below 44rem`.
-
-  It took three attempts and **the two that failed both failed correctly**: another agent's
-  `astro build` landed in the middle of each, and the guard refused to certify at 7.22s and at
-  85.13s rather than at the end of thirteen minutes. Every attempt is in `progress.md` with its exit
-  code.
-
-  For scale: `docs/knowledge/what-the-checks-cost.md` §2 records this gate as **792.77s as a sum of
-  stages** and **never measured whole** — no attempt had run it end to end. It now runs end to end in
-  **158.50s**.
+`git show 4c86890 -- scripts/browser.mjs` is nine lines of real change and the whole speed story.
+Then `progress.md` §4 for the four empty diffs, §5 for the listener table, §6 for the poisoned run.
+`progress.md` §7 and this document's §5 are the one thing needing a decision rather than a read.

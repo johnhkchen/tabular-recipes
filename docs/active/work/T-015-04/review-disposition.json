@@ -1,0 +1,17 @@
+{
+  "disposition": "block",
+  "reason": "The promotion path is written but cannot be completed or exercised from inside the repository. There is no CLOUDFLARE_API_TOKEN secret and no CLOUDFLARE_ACCOUNT_ID variable (gh secret list and gh variable list are both empty); .github/workflows/promote.yml cannot even be dispatched until it reaches the default branch (gh workflow run returns HTTP 404: workflow promote.yml not found on the default branch); and its push trigger must stay commented until Cloudflare's Git integration is disconnected, or two systems would deploy the same commit and which one wins is a race. Version preview URLs are also unavailable: GET /accounts/caaec605822549aee441310a1c77bb43/workers/scripts/tabular-recipes/subdomain reports previews_enabled false, and the PATCH that would flip it is refused to a wrangler OAuth session with 10405 Method not allowed for this authentication scheme. Separately and outside this ticket's ownership, npm run verify is red on this branch at src/components/dials.test.ts:376 because S-016 is filling washing-up in across recipes/ and has inverted the count that test pins. Everything an agent could do is done and proven: the sweep runs in CI and is green at https://github.com/johnhkchen/tabular-recipes/actions/runs/31281919072 in 422s over 4260 page views with Chrome 150.0.7871.128 found at /usr/bin/google-chrome, and push-to-main behaviour is byte-identical to before, so nothing in this repository can publish.",
+  "remedy_owner": "operator",
+  "ask": "Give the repository a Cloudflare API token and turn off Cloudflare's own automatic deploy, then run the Promote workflow by hand once and watch it finish green.",
+  "steps": [
+    "In the Cloudflare dashboard, create an API token with Workers Scripts:Edit on account caaec605822549aee441310a1c77bb43.",
+    "Add it to GitHub: gh secret set CLOUDFLARE_API_TOKEN --repo johnhkchen/tabular-recipes",
+    "Add the account ID as a variable: gh variable set CLOUDFLARE_ACCOUNT_ID --repo johnhkchen/tabular-recipes --body caaec605822549aee441310a1c77bb43",
+    "In the Cloudflare dashboard, Workers & Pages > tabular-recipes > Settings, turn Preview URLs on. wrangler.jsonc already carries preview_urls true so a later deploy will not turn it back off.",
+    "Merge this branch to main so .github/workflows/promote.yml exists on the default branch — workflow_dispatch will not offer it before that.",
+    "Run it once by hand and watch it: gh workflow run promote.yml --ref main. It uploads a version, sweeps the pages, then promotes that same version ID. Nothing is promoted if the sweep is red.",
+    "Only after that run is green: in the Cloudflare dashboard, disconnect the Git integration for the tabular-recipes Worker so Cloudflare stops building on push to main. Do not skip this — with both connected, two systems deploy the same commit.",
+    "Uncomment the three push: lines at the top of .github/workflows/promote.yml so promotion happens on every push to main."
+  ],
+  "check": "gh secret list --repo johnhkchen/tabular-recipes | grep -q CLOUDFLARE_API_TOKEN && gh variable list --repo johnhkchen/tabular-recipes | grep -q CLOUDFLARE_ACCOUNT_ID && gh workflow list --repo johnhkchen/tabular-recipes | grep -q Promote"
+}
