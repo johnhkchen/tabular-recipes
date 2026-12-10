@@ -26,7 +26,7 @@ using cooklang's intermediate-preparation references.
 ```cooklang
 Melt @unsalted butter{4%oz}(115 g).
 
-Mix @&(~1)melted butter{} with @sugar{1%cup}(200 g), @vanilla extract{1/4%tsp}(2.5 mL).
+Mix @&(~1)melted butter{} with @sugar{1%cup}(200 g), @vanilla extract{1/2%tsp}(2.5 mL).
 ```
 
 `@&(~1)melted butter{}` means "the thing made one step back." The parser resolves it to
@@ -298,7 +298,7 @@ $ node scripts/check-recipes.mjs --labels recipes/soups/new-england-clam-chowder
 | `src/components/RecipeTable.astro` | The table, plus tap-to-cross-off. |
 | `src/pages/index.astro` | The counters, and the search over all of them. The index is fetched from `/search.json` on the first keystroke, so no page carries it. |
 | `src/pages/menu/[counter].astro` | One counter's menu. |
-| `src/pages/export.json.ts` | Every recipe whole, for a program rather than a page: the steps as sentences, the amounts as numbers, the clock, and every authored line, each one a reader's answer written down. A `sourceHash` per file says what changed and no build time says nothing else did. No page fetches it. |
+| `src/pages/export.json.ts` | Every recipe whole, for a program rather than a page: the steps as sentences, the amounts as numbers, the clock, and every authored line, each one a reader's answer written down. Enough to scale a recipe without a parser: each unit as `units.ts` reads it, the second measure read out of the note, and each step again without its amounts. A `sourceHash` per file says what changed and no build time says nothing else did. No page fetches it. |
 | `scripts/menu-sections.mjs` | Lifts the menu section names out of `docs/gaps/*.md` into `counters.json`. |
 | `src/styles/b28-clay.css` | Vendored from the shared kit — `just sync-kit` to update. |
 

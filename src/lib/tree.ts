@@ -38,6 +38,8 @@ export interface RawStep {
    * the table reads `rawLabel` — and carried for /export.json, which has no table to point at.
    */
   text: string;
+  /** The same sentence with each ingredient as its name alone, for a reader that lists the amounts. */
+  textWithoutAmounts: string;
   /** The step text with its ingredients removed — see cleanLabel(). */
   rawLabel: string;
   /** A `>> step:` line on the line above the step wins over the derived label. */
