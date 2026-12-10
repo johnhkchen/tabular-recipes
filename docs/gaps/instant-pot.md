@@ -1,7 +1,9 @@
 # Instant Pot — what is missing
 
-**25 recipes, every one of them a `kit: Instant Pot` variant of a dish already on the shelf.**
-T-002-02 wrote thirteen braises, T-002-03 twelve stocks, bean pots, a porridge and a beet soup.
+**28 recipes: 27 `kit: Instant Pot` variants of a dish already on the shelf, and one dish written
+for the pot alone.** T-002-02 wrote thirteen braises, T-002-03 twelve stocks, bean pots, a porridge
+and a beet soup; a drumstick brief in December 2026 added adobo and cacciatore variants and
+`tebamoto-no-sappari-ni`, which has no stovetop table here.
 This is not a cuisine and not a storefront: it is a lid. Everything it sells was already written
 here as a pot on a stove, and the job was the second table — the same dish with the afternoon
 taken out of it.
@@ -27,6 +29,9 @@ oxtails-instant-pot · cachete-instant-pot · beef-bourguignon-instant-pot ·
 chile-verde-instant-pot · chili-con-carne-instant-pot · hungarian-goulash-instant-pot ·
 collard-greens-instant-pot · borscht-instant-pot
 
+**Chicken on a weeknight.** chicken-adobo-instant-pot · chicken-cacciatore-instant-pot ·
+tebamoto-no-sappari-ni
+
 **Beans from dry.** cuban-black-beans-instant-pot · refried-beans-instant-pot ·
 ful-medames-instant-pot · boston-baked-beans-instant-pot · gigantes-plaki-instant-pot
 
@@ -39,7 +44,10 @@ chintan-broth-instant-pot · chicken-broth-instant-pot · ham-hock-stock-instant
 
 Two of these are not braises of meat and sit under *Braises that took all afternoon* anyway:
 `borscht-instant-pot` and `collard-greens-instant-pot` are cooked exactly like the rest — sauté,
-lid, pressure, release — and a sixth section would be a menu heading nobody opened.
+lid, pressure, release — and a section of their own would be a menu heading nobody opened.
+The drumstick dishes did get one, because they are the opposite claim: ten minutes at pressure,
+on the table inside the hour, from the cheapest cut in the shop. `tebamoto-no-sappari-ni` has no
+plain version and so no `kit:` line; it is here because the pot is how it is written.
 
 ---
 
