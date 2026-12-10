@@ -2,7 +2,7 @@
  * The phrasebook, checked on named recipes and then on the whole collection.
  *
  * The collection half is the one that matters. Every claim design.md argues from — 46 recipes
- * with a capacity, 389 the page must stay silent about, 22 baskets whose evidence is `unknown`
+ * with a capacity, 392 the page must stay silent about, 22 baskets whose evidence is `unknown`
  * and which must speak anyway — is asserted here, so a collection that moves under this feature
  * fails a test with the numbers in the message rather than quietly making the argument wrong.
  *
@@ -196,8 +196,8 @@ describe('the whole collection', () => {
       if (read?.words) spoken += 1;
       else silent += 1;
     }
-    // design.md's figures, re-counted after T-016-06 added ten recipes: 389 and 306.
-    expect(silent).toBe(389);
+    // design.md's figures, re-counted after T-016-06 added ten recipes, and again after three drumstick braises: 392 and 306.
+    expect(silent).toBe(392);
     expect(spoken).toBe(306);
   });
 

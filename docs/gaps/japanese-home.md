@@ -29,7 +29,7 @@ and the six sections below are the shelf.
 **The soup and the rice.** dashi · miso-soup · sumashi-jiru · tonjiru · gohan · takikomi-gohan
 
 **Simmered things (煮物).** nikujaga · buri-daikon · chikuzenni · saba-no-misoni ·
-kabocha-no-nimono · kiriboshi-daikon
+kabocha-no-nimono · kiriboshi-daikon · tebamoto-no-sappari-ni
 
 **Grilled and pan-fried mains.** shogayaki · saba-shioyaki · buri-teriyaki · hambagu · gyoza ·
 karaage
