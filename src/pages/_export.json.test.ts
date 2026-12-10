@@ -203,6 +203,30 @@ describe('what a program needs to scale it', () => {
   });
 });
 
+/*
+ * The note's measure and the quantity are two measures of one thing, so where they are in the
+ * same system they have to agree. A program scaling by one and showing the other would print a
+ * recipe that contradicts itself. 15% leaves room for the rounding cooks do (1/2 tsp is 2.46 mL
+ * and is written 2.5); four rows were further apart than that, and were corrected.
+ */
+describe('two measures of one thing', () => {
+  it('agree wherever they are in the same system', () => {
+    const wrong: string[] = [];
+    for (const r of file.recipes) {
+      for (const row of r.ingredients) {
+        const unit = row.amount.canonical;
+        if (!unit?.known || row.amount.value === null) continue;
+        for (const other of row.noteAmounts) {
+          if (other.each || other.canonical.system !== unit.system) continue;
+          const ratio = (other.value * other.canonical.per) / (row.amount.value * unit.per);
+          if (ratio < 0.85 || ratio > 1.18) wrong.push(`${r.slug}: ${row.quantity} ${row.name} (${row.note})`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+});
+
 describe('the steps', () => {
   /*
    * The words the table prints, checked against the table itself rather than against

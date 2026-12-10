@@ -26,7 +26,7 @@ using cooklang's intermediate-preparation references.
 ```cooklang
 Melt @unsalted butter{4%oz}(115 g).
 
-Mix @&(~1)melted butter{} with @sugar{1%cup}(200 g), @vanilla extract{1/4%tsp}(2.5 mL).
+Mix @&(~1)melted butter{} with @sugar{1%cup}(200 g), @vanilla extract{1/2%tsp}(2.5 mL).
 ```
 
 `@&(~1)melted butter{}` means "the thing made one step back." The parser resolves it to

@@ -51,7 +51,9 @@ describe('the espresso brownies table', () => {
     expect(pick(g, 'ingredient').map((c) => c.text)).toEqual([
       '4 oz (115 g) unsalted butter',
       '1 cup (200 g) sugar',
-      '1/4 tsp (2.5 mL) vanilla extract',
+      // The reference image says `1/4 tsp (2.5 mL)`, two measures that disagree; 2.5 mL is half
+      // a teaspoon, and half a teaspoon is what a pan this size wants. Corrected in the recipe.
+      '1/2 tsp (2.5 mL) vanilla extract',
       '4 Tbs (60 mL; or very strong coffee) fresh brewed espresso',
       '2 large (100 g) eggs',
       '1/2 cup (80 g) all-purpose flour',
