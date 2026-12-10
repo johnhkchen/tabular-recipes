@@ -113,17 +113,14 @@ import recipes from '../generated/recipes.json';
 import { needsOf } from '../components/asks.ts';
 import { byShelf } from '../components/order.ts';
 import { TARGETS } from '../components/situation.ts';
-import { buildSchedule, handsOnEvidence } from '../lib/schedule.ts';
-import { type Cost, costOf, servingsOf } from '../lib/scaling.ts';
+import { buildSchedule } from '../lib/schedule.ts';
+import { costOf, servingsOf } from '../lib/scaling.ts';
 import { pageOf } from '../lib/dishes.ts';
+import { timeSummaryOf } from '../lib/time-summary.ts';
 import type { RawRecipe } from '../lib/tree.ts';
 
 /** The same words, each kept once, in the order they were first written. */
 const unique = (text: string) => [...new Set(text.split(/\s+/).filter(Boolean))].join(' ');
-
-/** `A` = the one-cook clock less the work in it, to the two decimals costOf() keeps. */
-const wait = (cost: Cost | null): number =>
-  cost ? Math.round((cost.elapsed.written - cost.standing.written) * 100) / 100 : 0;
 
 export function GET() {
   const all = recipes as unknown as RawRecipe[];
@@ -131,12 +128,11 @@ export function GET() {
     .map((recipe) => {
       const schedule = buildSchedule(recipe);
       /*
-       * The recipe costed at its own size. `Growth.written` is the same figure whatever target is
-       * asked for, so this one call is where `waitMinutes` comes from. The schedule is handed
-       * over rather than rebuilt — costOf() takes one for exactly this reason.
+       * The clock's figures, read through src/lib/time-summary.ts so that /export.json carries
+       * the same numbers for the same recipe. The schedule is handed over rather than rebuilt.
        */
+      const time = timeSummaryOf(recipe, schedule);
       const servings = servingsOf(recipe);
-      const written = servings === null ? null : costOf(recipe, servings, schedule);
       return {
         slug: recipe.slug,
         title: recipe.title,
@@ -173,9 +169,9 @@ export function GET() {
          * on the way out — the clock already rounded these, and rounding twice is two opinions
          * about one minute.
          */
-        elapsedMinutes: schedule.totalMinutes,
-        handsOnMinutes: schedule.handsOnMinutes,
-        longestHandsOnMinutes: schedule.longestHandsOnMinutes,
+        elapsedMinutes: time.totalMinutes,
+        handsOnMinutes: time.handsOnMinutes,
+        longestHandsOnMinutes: time.longestHandsOnMinutes,
         /*
          * The count, or null for a recipe that never declared one — which is most of them.
          * Absent and zero are different answers, and `?.` rather than a falsy test is what
@@ -189,7 +185,7 @@ export function GET() {
          * says so. Left to the browser, the quiet default is the wrong one: 327 recipes pass
          * "under fifteen minutes standing" on no evidence at all.
          */
-        evidence: handsOnEvidence(schedule),
+        evidence: time.evidence,
         /*
          * How much the recipe makes, which is the size every figure above was measured at. Null
          * on nothing in the collection today — `>> servings:` parses on all 685 files — and the
@@ -201,10 +197,10 @@ export function GET() {
          * scaling.md §2's `A`: unattended minutes ON THE CRITICAL PATH, which is not
          * `elapsedMinutes` above. `A + H` is the one-cook clock and sits at or above the timeline
          * the page draws, because the timeline runs some hands-on work on a second pair of hands
-         * — gumbo is 102 against 94. Read off costOf()'s own written figures rather than summed
-         * here, so the two cannot drift.
+         * — gumbo is 102 against 94. Read off costOf()'s own written figures in
+         * src/lib/time-summary.ts rather than summed here, so the two cannot drift.
          */
-        waitMinutes: wait(written),
+        waitMinutes: time.waitMinutes,
         /*
          * The vessel, on the 46 files where one binds. The number and the author's own words for
          * it, because a capacity is a fact about a kitchen (§4.2) and a reader with a smaller pan
@@ -249,7 +245,7 @@ export function GET() {
          */
         needs: needsOf(recipe.cookware),
         /** Operations the recipe never timed. Every figure above is a floor by exactly this much. */
-        untimedCount: schedule.untimedCount,
+        untimedCount: time.untimedCount,
       };
     })
     /*

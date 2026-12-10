@@ -9,6 +9,7 @@
  * sees the whole collection at once: which counters a recipe sits at, whether a
  * `>> pairs-with:` line points at something real, and which files are variants of one dish.
  */
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { normalise } from './normalise.mjs';
@@ -58,13 +59,20 @@ for (const file of files) {
     );
   }
   bySlug.set(file.slug, relPath);
-  recipes.push(
-    normalise(fs.readFileSync(file.full, 'utf8'), {
-      slug: file.slug,
-      path: relPath,
-      folder: file.folder,
-    }),
-  );
+  const bytes = fs.readFileSync(file.full);
+  const recipe = normalise(bytes.toString('utf8'), {
+    slug: file.slug,
+    path: relPath,
+    folder: file.folder,
+  });
+  /*
+   * A fingerprint of the bytes this run parsed, so a program holding an old copy of a recipe can
+   * tell it changed without a parser of its own. Taken here, off the same read, rather than by
+   * whoever publishes it: the build reads this file as it stands, and a .cook edited after
+   * `npm run recipes` would otherwise ship a hash of text nobody parsed.
+   */
+  recipe.sourceHash = createHash('sha256').update(bytes).digest('hex');
+  recipes.push(recipe);
 }
 
 const slugs = new Set(recipes.map((r) => r.slug));

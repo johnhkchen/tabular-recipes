@@ -96,6 +96,58 @@ function stripIngredients(items, recipe) {
   return text;
 }
 
+/*
+ * The same step with nothing taken out: the sentence a person cooks from when there is no table
+ * to read it off. An ingredient reads as the cell beside it does — `1 cup (200 g) sugar` — and a
+ * reference to an earlier step reads as what that step made, `the batter`, because `@&(~1)` is
+ * markup and the name is the only part of it a cook can use.
+ *
+ * The article is added, not written: the collection writes `into @&(~1)batter{}` four hundred
+ * times and `the @&(…)` once, so a ref that already has one keeps it rather than doubling it.
+ */
+const DETERMINER = /\b(the|a|an|your|this|that|each|both|all)\s+$/i;
+
+function stepText(items, recipe) {
+  let text = '';
+  for (const item of items) {
+    if (item.type === 'text') text += item.value;
+    else if (item.type === 'cookware') text += recipe.cookware?.[item.index]?.name ?? '';
+    else if (item.type === 'timer') text += timerText(recipe.timers?.[item.index], text);
+    else if (item.type === 'inlineQuantity') text += fmtQuantity(recipe.inline_quantities?.[item.index]);
+    else if (item.type === 'ingredient') {
+      const ing = recipe.ingredients[item.index];
+      if (ing.relation?.relation?.type === 'reference' && ing.relation?.reference_target === 'step') {
+        text += DETERMINER.test(text) ? ing.name : `the ${ing.name}`;
+      } else {
+        text += ingredientDisplay(ing);
+      }
+    }
+  }
+  return text.replace(/\s+/g, ' ').trim();
+}
+
+/*
+ * A named timer is usually the verb of its clause — `and ~simmer{10%min} until it clings` — and
+ * the cell label can drop the name because the label is not a sentence. This is, so the name
+ * stays: "and simmer 10 min until it clings". After `for` or `about`, 806 of the collection's
+ * timers, it is a length of time and the number is the whole of it ("for 30 min"); after `a`
+ * it is a noun ("a 1 hr chill").
+ */
+function timerText(timer, before) {
+  const quantity = fmtQuantity(timer?.quantity);
+  const name = timer?.name?.trim();
+  if (!name) return quantity;
+  if (/\b(for|about|another)\s+$/i.test(before)) return quantity;
+  if (/\b(a|an)\s+$/i.test(before)) return `${quantity} ${name}`;
+  return `${name} ${quantity}`;
+}
+
+/** `1 cup (200 g) sugar` — one ingredient as a cook reads it, in the cell and in a sentence. */
+function ingredientDisplay(ing) {
+  const quantity = fmtQuantity(ing.quantity);
+  return [quantity, ing.note ? `(${ing.note})` : '', ing.name].filter(Boolean).join(' ');
+}
+
 const titleCase = (slug) =>
   slug.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -180,7 +232,7 @@ export function normalise(source, { slug, path: relPath, folder }) {
           name: ing.name,
           quantity,
           note: ing.note ?? null,
-          display: [quantity, ing.note ? `(${ing.note})` : '', ing.name].filter(Boolean).join(' '),
+          display: ingredientDisplay(ing),
           /*
            * The same amount as a number, so a shopping list can add two recipes together.
            * `quantity` above is for reading; this is for arithmetic. A range gives its top
@@ -199,6 +251,7 @@ export function normalise(source, { slug, path: relPath, folder }) {
 
       steps.push({
         index,
+        text: stepText(items, recipe),
         rawLabel,
         labelOverride,
         ingredients,
