@@ -30,7 +30,8 @@ chile-verde-instant-pot · chili-con-carne-instant-pot · hungarian-goulash-inst
 collard-greens-instant-pot · borscht-instant-pot
 
 **Chicken on a weeknight.** chicken-adobo-instant-pot · chicken-cacciatore-instant-pot ·
-tebamoto-no-sappari-ni · chicken-tinola · japanese-chicken-curry · lu-ji-tui
+tebamoto-no-sappari-ni · chicken-tinola · japanese-chicken-curry · lu-ji-tui · tudou-shao-ji ·
+steamed-ginger-scallion-chicken-drumsticks · jiang-si-ji-tang
 
 **Beans from dry.** cuban-black-beans-instant-pot · refried-beans-instant-pot ·
 ful-medames-instant-pot · boston-baked-beans-instant-pot · gigantes-plaki-instant-pot ·
@@ -39,7 +40,7 @@ dal-tadka-instant-pot
 **Stocks and broths.** tonkotsu-broth-instant-pot · pho-broth-instant-pot ·
 chintan-broth-instant-pot · chicken-broth-instant-pot · ham-hock-stock-instant-pot
 
-**Rice, grains and porridge.** congee-instant-pot
+**Rice, grains and porridge.** congee-instant-pot · hainanese-chicken-rice
 
 **Whole birds and big cuts.** corned-beef-instant-pot
 

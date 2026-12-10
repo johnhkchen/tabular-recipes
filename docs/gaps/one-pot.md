@@ -41,7 +41,7 @@ beef-bourguignon · coq-au-vin · braised-short-ribs · osso-buco · oxtails · 
 hungarian-goulash · brunswick-stew · carnitas · cachete · chile-verde · lamb-tagine · doro-wat ·
 japanese-beef-curry · massaman-curry · thai-red-curry · thai-yellow-curry · panang-curry ·
 rogan-josh · vindaloo · passanda · madras · dopiaza · bhuna · balti · jalfrezi ·
-soy-sauce-chicken · white-cut-chicken
+soy-sauce-chicken · white-cut-chicken · tudou-shao-ji
 
 **Skillet dinners.** shakshuka · tortilla-espanola · skillet-lasagna · one-pot-pasta ·
 beef-stroganoff · smothered-pork-chops · country-fried-steak · chicken-adobo · tinga-de-pollo ·
@@ -49,7 +49,7 @@ xiu-mai · western-omelette · egg-foo-young
 
 **Rice and grains that cook in.** arroz-con-pollo · paella · jambalaya · dirty-rice ·
 hoppin-john · kitchari · risotto-alla-milanese · cuban-black-beans · black-eyed-peas ·
-butter-beans · congee · claypot-chicken-rice
+butter-beans · congee · claypot-chicken-rice · hainanese-chicken-rice
 
 **Soups that are the whole meal.** gumbo · sancocho · minestrone · harira · split-pea-soup ·
 new-england-clam-chowder · borscht · black-bean-soup · wonton-soup · pao-fan

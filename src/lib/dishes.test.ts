@@ -49,10 +49,10 @@ describe('vesselAnchor', () => {
 });
 
 describe('the shape of the collection', () => {
-  it('gives one page to each dish, and that is 645 of the 706 files', () => {
-    expect(all).toHaveLength(706);
-    expect(dishes(all)).toHaveLength(645);
-    expect(new Set(all.map((r) => r.dish)).size).toBe(645);
+  it('gives one page to each dish, and that is 650 of the 711 files', () => {
+    expect(all).toHaveLength(711);
+    expect(dishes(all)).toHaveLength(650);
+    expect(new Set(all.map((r) => r.dish)).size).toBe(650);
   });
 
   it('retires 61 pages: 28 Instant Pot, 20 Slow Cooker, 13 Air Fryer', () => {

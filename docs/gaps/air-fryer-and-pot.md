@@ -1,12 +1,17 @@
 # The Air Fryer & the Pot — what is missing
 
-**December 2026: 27, and the pot half is no longer empty.** Two air fryer drumstick dishes joined
+**December 2026: 32, and the pot half is no longer empty.** Two air fryer drumstick dishes joined
 the basket, and *Start to finish in the pot* came back with four Instant Pot dinners for two that
 clear all three bars: `chicken-adobo-instant-pot` (40 min derived, 45 by `>> time:`, one thing),
 `chicken-tinola` (37/45, one), `japanese-chicken-curry` (39/45, one) and `dal-tadka-instant-pot`
 (34/40, one). They were written for the gate rather than found in the pool. Each one is a main
-meant to go over rice from a rice cooker, so the day's sink is the rice cooker plus one thing. The
-figures below this note are from before they landed and have not been re-run.
+meant to go over rice from a rice cooker, so the day's sink is the rice cooker plus one thing.
+Five more followed from a small Chinese pantry (derived/claimed, things washed):
+`taiwanese-chicken-drumstick-bento` in the basket (43/45, two), and in the pot `tudou-shao-ji`
+(41/45, one), `steamed-ginger-scallion-chicken-drumsticks` (33/35, two), `jiang-si-ji-tang`
+(30/40, one) and `hainanese-chicken-rice` (40/45, two). The bento made it only after its rice
+step came out and its marinade went from 30 minutes to 15. The figures below this note are from
+before any of these landed and have not been re-run.
 
 **21 recipes, and the twenty-one is the finding.** This counter is a gate rather than a genre: a
 dish is on it only if it washes two things or fewer, is cooked by one plug-in machine, and is on
@@ -68,10 +73,11 @@ it already drops. The dry run is safe and is the one to use.
 **Straight out of the basket.** air-fryer-chicken-wings · air-fryer-chicken-thighs ·
 air-fryer-salmon · air-fryer-saba-shioyaki · air-fryer-halloumi · air-fryer-tofu ·
 air-fryer-chicken-tikka · air-fryer-shish-tawook · air-fryer-chicken-drumsticks ·
-air-fryer-gochujang-drumsticks
+air-fryer-gochujang-drumsticks · taiwanese-chicken-drumstick-bento
 
 **Start to finish in the pot.** chicken-adobo-instant-pot · chicken-tinola ·
-japanese-chicken-curry · dal-tadka-instant-pot
+japanese-chicken-curry · dal-tadka-instant-pot · tudou-shao-ji ·
+steamed-ginger-scallion-chicken-drumsticks · jiang-si-ji-tang · hainanese-chicken-rice
 
 **Vegetables that go crisp.** air-fryer-brussels-sprouts · air-fryer-broccoli ·
 air-fryer-cauliflower · air-fryer-sweet-potatoes · air-fryer-chips · air-fryer-batata-harra ·

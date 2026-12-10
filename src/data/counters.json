@@ -1641,7 +1641,10 @@
             "tebamoto-no-sappari-ni",
             "chicken-tinola",
             "japanese-chicken-curry",
-            "lu-ji-tui"
+            "lu-ji-tui",
+            "tudou-shao-ji",
+            "steamed-ginger-scallion-chicken-drumsticks",
+            "jiang-si-ji-tang"
           ]
         },
         {
@@ -1668,7 +1671,8 @@
         {
           "title": "Rice, grains and porridge",
           "items": [
-            "congee-instant-pot"
+            "congee-instant-pot",
+            "hainanese-chicken-rice"
           ]
         },
         {
@@ -1723,7 +1727,8 @@
             "balti",
             "jalfrezi",
             "soy-sauce-chicken",
-            "white-cut-chicken"
+            "white-cut-chicken",
+            "tudou-shao-ji"
           ]
         },
         {
@@ -1757,7 +1762,8 @@
             "black-eyed-peas",
             "butter-beans",
             "congee",
-            "claypot-chicken-rice"
+            "claypot-chicken-rice",
+            "hainanese-chicken-rice"
           ]
         },
         {
@@ -2041,7 +2047,8 @@
             "air-fryer-chicken-tikka",
             "air-fryer-shish-tawook",
             "air-fryer-chicken-drumsticks",
-            "air-fryer-gochujang-drumsticks"
+            "air-fryer-gochujang-drumsticks",
+            "taiwanese-chicken-drumstick-bento"
           ],
           "notes": [
             {
@@ -2055,7 +2062,11 @@
             "chicken-adobo-instant-pot",
             "chicken-tinola",
             "japanese-chicken-curry",
-            "dal-tadka-instant-pot"
+            "dal-tadka-instant-pot",
+            "tudou-shao-ji",
+            "steamed-ginger-scallion-chicken-drumsticks",
+            "jiang-si-ji-tang",
+            "hainanese-chicken-rice"
           ]
         },
         {
