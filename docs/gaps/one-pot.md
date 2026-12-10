@@ -49,7 +49,7 @@ xiu-mai · western-omelette · egg-foo-young
 
 **Rice and grains that cook in.** arroz-con-pollo · paella · jambalaya · dirty-rice ·
 hoppin-john · kitchari · risotto-alla-milanese · cuban-black-beans · black-eyed-peas ·
-butter-beans · congee · claypot-chicken-rice
+butter-beans · congee · claypot-chicken-rice · hainanese-chicken-rice
 
 **Soups that are the whole meal.** gumbo · sancocho · minestrone · harira · split-pea-soup ·
 new-england-clam-chowder · borscht · black-bean-soup · wonton-soup · pao-fan

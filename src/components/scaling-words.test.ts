@@ -196,8 +196,8 @@ describe('the whole collection', () => {
       if (read?.words) spoken += 1;
       else silent += 1;
     }
-    // design.md's figures, re-counted after T-016-06 added ten recipes, again after three drumstick braises (392 and 306), after five dinners for two (392 and 311), and after three small-pantry drumstick dishes: 395 and 311.
-    expect(silent).toBe(395);
+    // design.md's figures, re-counted after T-016-06 added ten recipes, again after three drumstick braises (392 and 306), after five dinners for two (392 and 311), after three small-pantry drumstick dishes (395 and 311), and after five low-effort drumstick dinners: 400 and 311.
+    expect(silent).toBe(400);
     expect(spoken).toBe(311);
   });
 

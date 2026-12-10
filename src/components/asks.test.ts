@@ -69,7 +69,7 @@ describe('what a kitchen might not have', () => {
     const counted = (name: string) =>
       all.filter((r) => (r.cookware ?? []).some((c) => c.toLowerCase() === name)).length;
     const expected: [string, number][] = [
-      ['wok', 31], ['instant pot', 31], ['mortar', 22], ['slow cooker', 20], ['blender', 13],
+      ['wok', 31], ['instant pot', 35], ['mortar', 22], ['slow cooker', 20], ['blender', 13],
       ['food processor', 11], ['spice grinder', 10], ['smoker', 9], ['baking steel', 6],
       ['mandoline', 1], ['pasta roller', 1], ['ice cream maker', 1], ['maamoul mould', 1],
     ];
@@ -107,10 +107,10 @@ describe('over the whole collection', () => {
     expect(distinct.filter(worthNaming)).toHaveLength(55);
   });
 
-  it('gives 239 of the 706 recipes a line, and none of them more than two items', () => {
+  it('gives 244 of the 711 recipes a line, and none of them more than two items', () => {
     const lines = all.map((r) => needsOf(r.cookware)).filter(Boolean) as string[][];
-    expect(all).toHaveLength(706);
-    expect(lines).toHaveLength(239);
+    expect(all).toHaveLength(711);
+    expect(lines).toHaveLength(244);
     expect(Math.max(...lines.map((one) => one.length))).toBe(2);
   });
 
@@ -178,9 +178,9 @@ describe('the line about the room it leaves you', () => {
     expect(slackLine({ slackReason: 'orphaned' } as Asks)).toBe('');
   });
 
-  it('reproduces all 437 reasons with nothing added or cut', () => {
+  it('reproduces all 442 reasons with nothing added or cut', () => {
     const spoken = all.filter((r) => r.slack);
-    expect(spoken).toHaveLength(437);
+    expect(spoken).toHaveLength(442);
     const wrong = spoken.filter((r) => {
       const line = slackLine({ slack: r.slack!.level, slackReason: r.slack!.reason });
       return !line.endsWith(` — ${r.slack!.reason}`) || line.toLowerCase() !== `${r.slack!.level} — ${r.slack!.reason}`.toLowerCase();
