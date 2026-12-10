@@ -176,7 +176,7 @@ describe('the whole collection', () => {
 
   it('speaks for every recipe that declares a capacity, at every multiplier but one', () => {
     const bounded = all.filter((recipe) => recipe.capacity);
-    expect(bounded.length).toBe(47);
+    expect(bounded.length).toBe(49);
 
     for (const recipe of bounded) {
       for (const multiplier of MULTIPLIERS) {
@@ -196,9 +196,9 @@ describe('the whole collection', () => {
       if (read?.words) spoken += 1;
       else silent += 1;
     }
-    // design.md's figures, re-counted after T-016-06 added ten recipes, and again after three drumstick braises: 392 and 306.
+    // design.md's figures, re-counted after T-016-06 added ten recipes, again after three drumstick braises (392 and 306), and after five dinners for two: 392 and 311.
     expect(silent).toBe(392);
-    expect(spoken).toBe(306);
+    expect(spoken).toBe(311);
   });
 
   it('packs to a small table because most recipes say the same thing', () => {
