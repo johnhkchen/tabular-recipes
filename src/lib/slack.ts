@@ -26,6 +26,10 @@
  * Three words a cook says, not a scale. `narrow` rather than `fussy` because a fussy recipe
  * is a fiddly one — that is the clock's "needs you" figure, two lines further up the same
  * panel — and this is about the size of the window, not the size of the job.
+ *
+ * Which word, and what to do when the food is fast but nobody is standing over it, is
+ * docs/knowledge/slack.md — the standard the whole collection was read against. It lives
+ * there rather than here because a knowledge doc reaches an annotator and a comment does not.
  */
 export const SLACK_LEVELS = ['forgiving', 'narrow', 'unforgiving'] as const;
 

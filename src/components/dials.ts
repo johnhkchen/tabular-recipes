@@ -39,6 +39,21 @@ export interface Item {
   slug: string;
   title: string;
   counters: string[];
+  /**
+   * Where this record is read, when that is not `${slug}/` — one of the 58 `kit:` variants,
+   * which since T-016-04 are vessels on their dish's page rather than pages of their own.
+   * Absent on the other 627, where the slug is the answer and a second copy of it would be
+   * 627 rows of derivable string. Read it as ``item.page ?? `${item.slug}/` ``.
+   */
+  page?: string;
+  /**
+   * What this and its equipment variants have in common, when that is not the slug — the same
+   * 58 rows, for the same reason. The index still holds all 685 written versions, because the
+   * pressure cooker's clock is a real answer to "under thirty minutes standing there" and the
+   * braise's is not; but the shelf draws one card per dish, so it groups on this. Read it as
+   * `item.dish ?? item.slug`.
+   */
+  dish?: string;
   find: string;
   elapsedMinutes: number;
   handsOnMinutes: number;

@@ -1,13 +1,23 @@
 name: Check
 
-# Publishing happens on Cloudflare, which runs this same `npm run verify` before it deploys —
-# so this workflow does not deploy anything. It exists to fail a pull request before merge
-# rather than after, and to say plainly which recipe broke.
+# Two gates, and they cost three orders of magnitude apart, which is why they are two jobs.
 #
-# Deliberately not run on push to main: Cloudflare already runs verify there, and its run is
-# the one that can actually stop a bad recipe from shipping. A second copy on GitHub would
-# report the same answer a minute later without being able to act on it. Look in the
-# Cloudflare dashboard for the state of what is deployed.
+#   verify  — parse 685 recipes, 1,229 tests, build 710 pages. Seconds. Fails a pull request
+#             before merge rather than after, and says plainly which recipe broke.
+#   sweep   — npm run verify:mobile: one headless-Chrome pass over every built page, asking each
+#             load both questions — does anything escape sideways, and is every tap target 44px.
+#             Minutes. It was two passes until T-017-02, one browser each, walking the same 2,334
+#             page loads twice to ask one question each time.
+#
+# The sweep is here because until T-015-04 it ran nowhere but on agents' laptops, on half-finished
+# trees, and never once on anything that shipped. A runner is also the only place it is reliable:
+# nothing else on a runner writes dist/, so the build-moved guard in scripts/browser.mjs cannot
+# trip, and the phrase "dist/ changed while this was reading it" — 12 work artifacts, 9 tickets —
+# stops being a thing that happens.
+#
+# This workflow still deploys nothing. Publishing is Cloudflare's, on push to main, and the
+# promotion gate that would change that is .github/workflows/promote.yml — written, dispatch-only,
+# and waiting on a repository secret. Look in the Cloudflare dashboard for what is deployed.
 
 on:
   pull_request:
@@ -34,3 +44,44 @@ jobs:
       # Parses every .cook file, refuses the ones that would not draw a table, runs the
       # layout tests, then builds. A broken recipe fails here, not in front of a reader.
       - run: npm run verify
+
+  sweep:
+    runs-on: ubuntu-latest
+    # Kept, and no longer for the reason it was added. Cdp.send now has a timeout of its own —
+    # 10 seconds, 30 for a screenshot — and the CDP socket is watched for close and error for its
+    # whole life, so a browser that goes away ends the sweep in seconds with a sentence naming the
+    # call, the route and the page number (T-017-03; what-the-checks-cost.md §7's closing note).
+    #
+    # This stays because it bounds a different thing. That timeout bounds one message, not this
+    # job: a runner that stalls, a Chrome that answers every message but stops firing load events
+    # (8 seconds each over 2,334 loads is five hours), or anything stuck outside Cdp.send would
+    # still sit until GitHub's six-hour default. The sweep is minutes when it is well — 4,260 page
+    # views in 422s on this runner before T-017-02 halved the loads — so 30 minutes costs nothing
+    # it is not already worth.
+    timeout-minutes: 30
+    env:
+      # scripts/browser.mjs:24 reads this straight into CHROME and both checkers gate on
+      # existsSync(CHROME) — so a bare `chromium` exits 2 reading like a missing install, even
+      # though spawn() would have found it on PATH. It must be a literal path, and the step below
+      # proves this one is there before the sweep spends any time.
+      CHROME_BIN: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      - name: Say which browser this is, before spending minutes on it
+        run: |
+          set -euo pipefail
+          test -x "$CHROME_BIN" || { echo "not executable: $CHROME_BIN" >&2; exit 1; }
+          "$CHROME_BIN" --version
+
+      # npm run verify:mobile, whole and unpiped. `cmd | tail` reports tail's status, which is how
+      # T-010-03 certified an aborted sweep as passing; the exit code has to come from the command.
+      - name: The sweep
+        run: npm run verify:mobile

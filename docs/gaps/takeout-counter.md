@@ -1,13 +1,24 @@
 # Takeout Counter — what is missing
 
-**20 recipes, 15 of them only here.** Every numbered line at the front of the board is written — the
+**22 recipes, 15 of them only here.** Every numbered line at the front of the board is written — the
 two fried chickens, the lo mein, the beef and broccoli, the egg roll, the egg foo young, the crab
 rangoon, the soups and the mei fun. `char-siu` is the roast pork in all of them, and
 `chicken-broth` (written at the Deli) closes the plain-stock gap T-001-01 and T-001-04 both flagged as
 owned by nobody.
 
-What is missing is **the second column of the menu**: moo shu, moo goo gai pan, boneless spare ribs,
-pork fried rice, and the wrappers and sauces that would let them be written.
+**Two of the second column are written.** T-016-06 took the two a customer actually orders around:
+`kung-pao-chicken`, because the Chicken section was three battered sweet-glazed birds and a visitor who
+came for the dry salty one with peanuts found a fourth version of the same idea; and `pork-fried-rice`,
+because the rice that comes with the combination is the pork one and only the egg one was here.
+
+**Boneless spare ribs were deliberately not written**, and the reason is worth keeping: they are
+`char-siu` — pork shoulder cut into thick strips, red-marinated, roasted and glazed, which is that file
+line for line. A second page for the same preparation under the American board's name is the fault
+T-016-04 spent a whole ticket undoing. The right shape is an `aka` on `char-siu`, which this ticket does
+not own.
+
+What is still missing is **the rest of the second column**: moo shu, moo goo gai pan, and the wrappers
+and sauces that would let them be written.
 
 ---
 
@@ -21,13 +32,13 @@ pork fried rice, and the wrappers and sauces that would let them be written.
 
 **Egg Foo Young.** egg-foo-young
 
-**Fried Rice.** egg-fried-rice
+**Fried Rice.** egg-fried-rice · pork-fried-rice
 
 **Pork.** char-siu · sweet-and-sour-pork
 
 **Beef.** beef-with-broccoli
 
-**Chicken.** general-tsos-chicken · sesame-chicken · orange-chicken
+**Chicken.** general-tsos-chicken · sesame-chicken · orange-chicken · kung-pao-chicken
 
 **Mei Fun.** singapore-mei-fun
 
@@ -41,22 +52,21 @@ pork fried rice, and the wrappers and sauces that would let them be written.
 
 1. **Moo shu pork**, with the **thin pancakes** and the **hoisin** to roll it yourself.
 
-2. **Boneless spare ribs**, with **duck sauce** and **hot mustard**.
+2. **Duck sauce** and **hot mustard** — the two packets, and the pairing `char-siu` is waiting for.
+    Boneless spare ribs are not on this list any more; see the header for why.
 
 3. **Chicken with garlic sauce** (yu xiang) — the "fish fragrant" sauce with no fish in it.
 
-4. **Moo goo gai pan** and **kung pao chicken** and **Happy Family**.
+4. **Moo goo gai pan** and **Happy Family**.
 
-5. **Pork fried rice** — egg fried rice is here, but the rice that comes with the combo is the pork one.
-
-6. **Yat gaw mein** — the plain noodle soup, and worth writing for the aka alone, since the same word
+5. **Yat gaw mein** — the plain noodle soup, and worth writing for the aka alone, since the same word
     names a completely different soup in New Orleans.
 
-7. **Pu pu platter** — a tray of the fried items, which is why the fried items come first.
+6. **Pu pu platter** — a tray of the fried items, which is why the fried items come first.
 
-8. **Fortune cookie** / **almond cookie** — the dessert.
+7. **Fortune cookie** / **almond cookie** — the dessert.
 
-9. **Chow mein, American-style** — a pale soupy stir-fry served with rice and a packet of crisp noodles,
+8. **Chow mein, American-style** — a pale soupy stir-fry served with rice and a packet of crisp noodles,
     which the reference is careful to say is not the dish the name means elsewhere.
 
 ---

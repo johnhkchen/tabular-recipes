@@ -16,6 +16,7 @@
 import { describe, expect, it } from 'vitest';
 import recipes from '../generated/recipes.json';
 import { costOf } from '../lib/scaling.ts';
+import { buildSchedule } from '../lib/schedule.ts';
 import type { RawRecipe } from '../lib/tree.ts';
 import { GET } from '../pages/search.json.ts';
 import { DIALS, OFF, canAnswer, verdict } from './dials.ts';
@@ -99,9 +100,14 @@ describe('the cost at a size is scaling.ts’s own answer', () => {
     const wrong: string[] = [];
     for (const entry of index) {
       const raw = bySlugRaw.get(entry.slug)!;
+      // Built once per recipe and handed over. Left off, costOf() builds its own — a schedule
+      // and the tree under it, 685 recipes × 8 sizes deep — and the schedule does not depend
+      // on the size, which is what scaling.test.ts's own "leaves the written figures" block
+      // asserts.
+      const schedule = buildSchedule(raw);
       for (const wanted of TARGETS) {
         const mine = costAt(entry, wanted);
-        const theirs = costOf(raw, Math.max(wanted, entry.writtenServings ?? 1));
+        const theirs = costOf(raw, Math.max(wanted, entry.writtenServings ?? 1), schedule);
         if (!mine || !theirs) {
           wrong.push(`${entry.slug} at ${wanted}: one of the two answered null`);
           continue;
@@ -126,10 +132,11 @@ describe('the cost at a size is scaling.ts’s own answer', () => {
   it('counts the loads costOf() counts', () => {
     for (const entry of index) {
       if (!entry.capacityServings) continue;
+      const raw = bySlugRaw.get(entry.slug)!;
+      const schedule = buildSchedule(raw);
       for (const wanted of TARGETS) {
-        const raw = bySlugRaw.get(entry.slug)!;
         const mine = costAt(entry, wanted)!;
-        const theirs = costOf(raw, Math.max(wanted, entry.writtenServings ?? 1))!;
+        const theirs = costOf(raw, Math.max(wanted, entry.writtenServings ?? 1), schedule)!;
         expect([entry.slug, mine.loads, mine.loadsWritten]).toEqual([
           entry.slug,
           theirs.batches.at,

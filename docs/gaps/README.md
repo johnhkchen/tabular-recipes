@@ -108,6 +108,13 @@ twenty timer names `src/lib/time.ts` does not know. It ends with the five things
 ranked. Like [soup-pot.md](soup-pot.md) it is a file in this directory that is not a counter page, so
 `node scripts/menu-sections.mjs` has no counter to match it to and it carries no `## What it has` block.
 
+**[slack-and-keeps.md](slack-and-keeps.md) is what the slack re-read found and did not fix.** After
+`docs/knowledge/slack.md` was written and all 416 annotated recipes were read against it, two things
+were left standing on purpose: a large group of `narrow` lines that are cooking instructions rather
+than readings of a window, and 33 reasons answering `keeps` from inside the `slack` field. Neither is
+a case for a fourth level, and it says why. Like the two above it is not a counter page and carries
+no `## What it has` block.
+
 ## The tally
 
 Counts of *assignments*, so a recipe at two counters is counted twice. "Only here" is how many of a
@@ -479,6 +486,238 @@ writing features* for hand-off or rotation, which are feedable today.
 | **The fridge, for one person.** 2 recipes one person can cook for one or two with no trip to the shop, and the answer does not move under four sensitivity runs | T-012-02 | Same verdict, and the four sensitivity runs mean no definition of *no trip to the shop* rescues it. Only recipes will |
 | **The Air Fryer & the Pot is 21, four short of 25** — six ranked pressure dishes unwritten, and seekh kabab writable now the drawer is settled. **None of them needs a bar to move** | T-008-05 §4.1 | Four recipes, and the gate is not the obstacle — moving a bar to reach 25 would be counting differently rather than stocking the shelf |
 | **The holiday occasion opens after five recipes**; the dumpling party should not open, and its blocker is annotation rather than food. There is still no mooncake recipe | T-013-03 §7, T-013-01 | Five named dishes have to exist first. The dumpling party is in the band above instead, because annotation is a decision and not a shopping list |
+
+## What the checking costs, and what this season is not going to do about it
+
+Measured by T-015-01 on 7 August 2026 against 685 recipes and 710 built pages. The figures, the
+machine and the load average they were taken under are in
+[what-the-checks-cost.md](../knowledge/what-the-checks-cost.md); this section is only the levers
+that were looked at and **will not be pulled this season**. Each carries what it could not possibly
+beat — a measured ceiling, or the word *unmeasured* where nobody measured it. **A saving nobody
+measured is not a saving**, so no entry here states an estimate as a figure.
+
+| lever | ceiling | why it is not being attempted |
+| --- | --- | --- |
+| **Run only the tests a change can affect** — `vitest --changed`, `vitest related` | the whole `vitest` stage: **3.92s cold, 4.52s warm**, inside a **6.55s** gate | **It produces a false green, and that was reproduced rather than argued.** In a scratch clone with one timer broken, `vitest run src/lib/collection.test.ts` exits 1 while `vitest run --changed` prints `No test files found` and exits 0. All 685 `.cook` files sit outside the module graph; the one edge that selects correctly, `src/generated/recipes.json`, is gitignored at `.gitignore:5`, so git can never report it as changed. A gate that passes on a broken tree is worse than a slow one, and there are under five seconds on the table either way |
+| **Delete the settle loop rather than reorder it** | **519.17s** across the pair — 4,263 counted loads at a measured ~121.8 ms each | T-015-03 owns the reordering, and a deletion is a different claim. The loop exists because an `Emulation.setDeviceMetricsOverride` issued during a navigation is silently dropped, after which the page measures itself at Chrome's 980px fallback. Reordering so the check runs before the first sleep keeps that guarantee; removing the sleep does not. **The measured sleep total is a ceiling on T-015-03, not a prediction of it** |
+| **Sweep several pages at once** — more tabs, more browsers, or more processes | **unmeasured** | `browser.mjs` holds one attached target and one page handle, and both checkers keep per-run state against it — `check-touch`'s `seeded` flag and its shared `already` fault set. This is a rewrite of the page model, not a flag, and nobody has measured what a second tab actually buys on a ten-core machine already running other agents |
+| **Sweep a sample of pages instead of all of them** | arithmetic on the load count, up to **4,263** loads | A sampled gate answers a different question. `cornbread-dressing` sits exactly 1px past the edge at 375px, and whether a recipe lands at 0, 1 or 2px is a function of the longest string in each cell rather than of its template — so the pages a sample omits are precisely the ones whose faults are unguessable. That is cheaper by being weaker, which is not the same as cheaper |
+| **Cache a sweep result per built page**, so unchanged pages are skipped | **unmeasured** | It needs a per-page identity the build does not emit. `astro build` writes `dist/**/index.html` with no content hash, and every page shares `_astro/*` assets whose change invalidates all of them at once. Working out what fraction of pages are genuinely unchanged between two builds is itself the unmeasured part |
+| **Shorten the sleep instead of reordering it** — 40ms, 60ms | **unmeasured**, and measuring it is not this ticket's job | Every page settled on its **first** attempt across all 2,133 loads of one complete instrumented sweep, and 1,462 of another, so nothing observed here says what a shorter sleep would cost in retries. Naming a number that has never been run is the thing this season's conventions forbid |
+
+**And one defect nobody has costed, which is not a lever but belongs here.** `Cdp.send`
+(`scripts/browser.mjs:182-188`) has no timeout, and nothing watches the socket for `close` after the
+opening handshake — so a CDP socket that goes away mid-run leaves every pending call permanently
+unsettled, and the process drops to 0% CPU and never exits. **Three of nine full sweep attempts
+completed**; the rest went silent and had to be killed. An instrumented run pins it exactly: at the
+kill its tally read `gos: 1463, sleeps: 1463, settleChecks: 1462`, so the `clientWidth` read on load
+1,463 never returned. **T-015-03's scope as written covers the 120ms sleep, the leaked
+`Page.loadEventFired` listener and the late build-moved check — not this.** Its ceiling is the whole
+sweep, because a hung run costs everything and yields nothing. It is recorded here rather than acted
+on because adding a fourth defect to a ticket already planned around three is a scoping decision,
+and it is the operator's to make.
+
+### Three things the sweep does not check, or holds oddly
+
+**Found by T-015-03 while making the sweep cheaper, and recorded rather than fixed.** That ticket
+changed what the checking *costs* and left what it *says* exactly where it was — its verdicts are
+identical before and after, diffed on the full output of both sweeps. Each of the three below would
+change a verdict, and a run that moves both numbers at once can prove neither.
+
+- **`/list/` has never been checked for sideways scroll in the state a reader sees it in.** The page
+  is its empty state until a plan is in `localStorage`, so `check-touch.mjs` seeds one
+  (`:99-102`) and loads the page again before probing it (`:238-245`). **`check-overflow.mjs` has no
+  seed, no `localStorage` and no `/list` case anywhere in it.** So the busiest page on the site — the
+  one that draws every ingredient of every recipe in a plan — is swept empty by the gate that asks
+  whether anything scrolls sideways, and has been since S-004. Closing it means teaching
+  `check-overflow` the same seed-and-reload, and nobody knows yet what the full page reports.
+- **`CHROME_BIN` must be a literal path, and a bare name fails as though Chrome were missing.**
+  `browser.mjs:24` reads the variable straight into `CHROME`, and both checkers gate on
+  `existsSync(CHROME)` (`check-overflow.mjs:96`, `check-touch.mjs:195`). `CHROME_BIN=chromium` is a
+  perfectly good `spawn()` target — `spawn` searches `PATH` — but it never reaches `spawn`: the gate
+  exits 2 with *"No browser at chromium"*, which reads like a missing install rather than a name
+  that was never resolved. **T-015-04 puts these sweeps on a CI runner**, where the browser's path
+  is whatever that runner installed, so this is the ticket that will meet it. Same function, one
+  line down: the `mkdtemp` profile at `:118` is never removed, so every launch leaves a `b28-shot-*`
+  directory behind in `$TMPDIR`.
+- **The 768px pass measures a viewport no desktop user has.** `--hide-scrollbars` at
+  `browser.mjs:128` applies at every width. At 375px and 390px that is right — a phone's overlay
+  scrollbar takes no layout width — but a desktop browser reserves real width for one, so the pass
+  that proves the pinned column does not leak above 44rem is looking at a window about 15px wider
+  than the one it stands for. Nothing on the board is known to turn on those 15px. Recorded because
+  the next person to widen a desktop breakpoint should know the sweep is not measuring what they
+  are.
+
+**And one trade the reorder made, said plainly.** `go` now believes the page as soon as one reading
+agrees with the width it asked for, where before it always waited 120ms first. That waiting was
+never the point — it was in front of the check by accident — but it did paper over a disturbance
+still in progress. Modelled with something taking the viewport away again for 140ms after each load,
+the old order read the settled width every time in six runs and the new order returned during a gap
+in four of six, leaving the checker to probe a page at the wrong width. **Nothing in either sweep
+does that**, and the real evidence is that 4,260 page views come back byte-identical before and
+after; four shapes of genuine override-drop were tried on Chrome 151 and none of them dropped
+(T-015-03). It is recorded because the property changed, and because a future disturbance — a
+slower machine, a Chrome that starts dropping overrides again — would meet a `go` with less
+accidental patience in it than it used to have.
+
+### The sweep checks a local copy of the site, not the site
+
+**Both checkers serve `dist/` off the local disk. Neither can be pointed at a URL, and the URL that
+would be worth pointing them at does not exist yet.** T-015-04 put the sweep on a CI runner and
+wrote the promotion that uploads a version before the sweep and promotes that same version after
+it — so for the first time there is a *specific artifact* being checked. What is still being checked
+is a directory on the runner, not the thing a reader receives.
+
+Checking the deployed artifact would be **strictly better**, and the reason is not purity. Between
+`dist/` and a reader stand `html_handling: "force-trailing-slash"`, `not_found_handling:
+"404-page"`, Cloudflare's asset serving and its caching — four things the sweep has never once
+looked through. A page that scrolls sideways only because of what Cloudflare returned for its
+stylesheet is exactly the S-004 phantom, and the local sweep cannot see it in either direction.
+
+Two things block it, and only the first is a coding problem:
+
+1. **Neither checker has a base-URL path through it.** `--root <dir>` goes to `serve(dir)`
+   (`scripts/browser.mjs:64-79`), which answers every request with
+   `readFile(join(dir, path))`; the route list is `pages(dir)` walking the filesystem
+   (`browser.mjs:82-90`). There is no place a hostname could enter. This is not a flag — it is a
+   second way for both scripts to find pages and fetch them, plus a decision about what to do when
+   the origin is slow or rate-limits 710 requests. **It belongs to a later story**, and it should be
+   scoped as a script change, not as CI configuration.
+2. **The preview URL is not generated for this Worker.** Cloudflare documents that
+   `wrangler versions upload` returns a preview URL per version; two versions uploaded from this
+   repo (`3590c026…`, `1530e8ee…`) returned an ID and **no URL**, and the hostname the documented
+   `<version-prefix>-<worker>.<subdomain>.workers.dev` format predicts answers **Cloudflare error
+   1042** — no Worker on this hostname. The account says why:
+   `GET /accounts/…/workers/scripts/tabular-recipes/subdomain` reports
+   `{"enabled": false, "previews_enabled": false}`, and the `PATCH` that would flip
+   `previews_enabled` is refused to a wrangler OAuth session with
+   **`10405 Method not allowed for this authentication scheme`**. It needs the dashboard toggle or
+   an API token — **a person, not an agent**. `wrangler.jsonc` now carries `"preview_urls": true`
+   so that a later `wrangler versions deploy` cannot compute the default (`preview_urls` follows
+   `workers_dev`, which a `routes` block turns off) and quietly undo that person's work.
+
+Recorded, not built. The measured facts that make it worth doing are above; the ceiling is that
+neither half is small, and inventing a workaround for the second under time pressure would have been
+worse than writing this down.
+
+### The search cross-product costs 299ms and saving it would save nothing
+
+**Recorded by T-015-06, which was told to record it and not touch it, and which measured why that
+instruction is right.**
+
+`src/pages/_search.json.test.ts:329` — `it('answers every possible query word exactly as the
+undeduplicated string did')` — builds the vocabulary of every distinct token in the collection,
+asserts there are over 2,000 of them, and then checks `before.includes(word) === after.includes(word)`
+for **every word against every one of the 685 recipes**. *(The T-015-06 ticket cites this at
+`:244`; that line number is stale — the test is at `:329` as of this writing.)*
+
+| measured, three runs, the file run alone | |
+| --- | --- |
+| the cross-product test itself | **299 / 303 / 298 ms** |
+| `_search.json.test.ts` as a whole, inside the suite | **588 ms** |
+| the suite's two longest files | `step-labels.test.ts` **1,003 ms**, `step-refs.test.ts` **982 ms** |
+
+**The ceiling is zero.** A test suite's wall clock cannot fall below its slowest single file, and
+`_search.json.test.ts` is fourth. Delete the cross-product outright — not sample it, delete it —
+and the file drops to roughly 290ms, still 700ms clear of the floor. **Nothing is recovered.** This
+was less obvious before T-015-06 ran: `scaling.test.ts` was the longest file at 1,174ms and the
+gap was narrower. Making it faster moved `_search.json.test.ts` *up* the list without making it
+worth touching.
+
+**And the trade is bad on its own terms.** The test guards a real deduplication regression, and it
+guards it by exhaustion: the contract `index.astro` relies on is that a query word's answer cannot
+depend on order or repetition, and the only way to assert that for *every possible query word* is
+to try every possible query word. A sample would answer a different question — *no counterexample
+was found in the sample* rather than *there is no counterexample* — which is trading a proof for
+evidence in exchange for, measured above, nothing.
+
+**What would have to become true before reopening it.** `step-labels.test.ts` and
+`step-refs.test.ts` would both have to drop below `_search.json.test.ts`, and neither is available:
+`step-refs.test.ts:261` walks all 685 files through the real checker and its own comment calls it
+"a ratchet, not a repair." Only then would 299ms be on the critical path, and even then the right
+move would be to make the cross-product cheaper without weakening it — the inner check is a
+substring scan of a long string, run 685 × 2,000-odd times, and the same question could be asked
+of two word *sets* — rather than to sample it. **That is a rewrite of the assertion, and it has
+not been measured, so no figure for it is offered here.**
+
+### The gate is two and a half minutes now, and here is every page that still says otherwise
+
+**Re-measured by T-017-01 on 9 August 2026.** Everything above in this section is T-015-01's survey
+of 7 August and is left exactly as it stands, for the reason [filter.md](filter.md) gives: a reader
+who arrives at an old figure has to be able to see it was true when it was taken. The second survey
+is `docs/knowledge/what-the-checks-cost.md` **§13**, and where the two disagree §13 is the one that
+was measured on the tree as it now stands.
+
+| gate | 7 August | **9 August, three consecutive runs each** |
+| --- | ---: | ---: |
+| `npm run verify` | 6.55s | **3.2s** |
+| `check-overflow`, 3 widths | 393.89s | **73.56s** |
+| `check-touch`, 3 widths | 396.53s | **72.57s** |
+| `npm run verify:mobile`, **whole** | never measured whole | **146.84s** |
+| a sweep page load | 184.92 ms | **31.3 ms** |
+
+**Three things in this section expired rather than drifted, and they are the ones to read first.**
+
+- **The 519.17s sleep lever is spent.** T-015-03 moved the settle check in front of the sleep
+  (`scripts/browser.mjs:313-314`), so a page that settles on its first read never sleeps. The lever
+  row above is the record of a ceiling that was taken, not of work still available.
+- **"Shorten the sleep instead of reordering it" is moot for the same reason**, and its 2,133 and
+  1,462 load tallies are counts from the pre-reorder loop.
+- **The load count moved with the collection.** The pair performs **4,671** page loads, not 4,263:
+  778 routes at three widths is 2,334, and `check-touch` adds one `/list/` reload per width.
+
+**§7 is not one of them.** T-017-01 ran 18 full sweeps and all 18 finished, and that is an exposure
+figure rather than a repair: `Cdp.send` (`scripts/browser.mjs:229-235`) still has no timeout and
+nothing still watches the socket for `close`. §13.7 sets the 18 against §7's nine and shows the
+result is consistent with a time-proportional fault and not with a load-proportional one, which is
+new evidence for **T-017-03** and not a reason to close anything.
+
+#### Every path carrying a stale gate figure
+
+**The list is the deliverable and it is meant to be worked from, so it says what each file says now
+and what it should say.** T-017-01 owned only the first three rows; everything below them is listed
+rather than edited, because rewriting fifty files is the wrong shape — that is why **T-015-05**
+exists, and this table is what it works from.
+
+**Corrected by T-017-01:**
+
+| path | what it said | what it says now |
+| --- | --- | --- |
+| `package.json`, the `//verify:quick — what it cannot see` key | *"That is `verify:mobile:isolated`, and it is still thirteen minutes"*; `check-menus` *"is 0.04s"* | about two and a half minutes, with the 146.84s whole-pipeline figure and a pointer to §13; `check-menus` is 0.02s |
+| `package.json`, the `//verify:mobile:isolated` key | *"same thirteen minutes"* | *"same two and a half minutes"*, with 73.56s and 72.57s named and a pointer to §13 |
+| `docs/knowledge/what-the-checks-cost.md` | §1–§12, the 7 August and 8 August surveys | **unedited.** §13 is appended below them and dated; the head of the file still opens on 6.55s and *thirteen minutes*, deliberately, because §13's whole point is that a dated figure is not corrected in place |
+
+**In this file, for whoever next has cause to re-measure it:**
+
+| line | what it says | what it should say |
+| --- | --- | --- |
+| the section head above | *"Measured by T-015-01 on 7 August 2026 against 685 recipes and 710 built pages"* | correct for its date. 695 recipes and 720 pages now |
+| the `vitest --changed` lever | *"the whole `vitest` stage: 3.92s cold, 4.52s warm, inside a 6.55s gate"*; *"all 685 `.cook` files"* | 1.52s inside a 3.2s gate, and 695 files. **The lever's verdict is unchanged** — a false green is still a false green, and there is now under two seconds on the table rather than under five |
+| the *delete the settle loop* lever | *"519.17s across the pair — 4,263 counted loads at a measured ~121.8 ms each"* | spent, not pending — see above |
+| the *sample the pages* lever | *"up to 4,263 loads"* | **4,671** loads |
+| the *shorten the sleep* lever | *"all 2,133 loads of one complete instrumented sweep, and 1,462 of another"* | moot, and those tallies are pre-reorder |
+| the `Cdp.send` paragraph | *"Three of nine full sweep attempts completed"* | still the record of the fault. Add: 18 of 18 on 9 August, unfixed — §13.7 |
+| `## Build state` | *"664 files draw a table, 664 recipes parse, 894 tests green in 11 files, 688 pages build"* | S-007's, and already banded as a decision in *Needs an argument* below. Today: **695 · 1,293 in 24 · 720** |
+| *Needs an argument*, the last row | *"against today's 685 · 1,229 in 21 · 710 · 930 · 661 · 177 · 58"* | **695 · 1,293 in 24 · 720 · 940 · 671 · 341 · 58** — every one re-counted on 9 August except the last, which has not moved |
+
+**Outside this ticket's ownership. Nothing below was touched.**
+
+| path | what it says | what it should say |
+| --- | --- | --- |
+| `.github/workflows/ci.yml:5` | *"verify — parse 685 recipes, 1,229 tests, build 710 pages"* | 695 recipes, 1,293 tests, 720 pages |
+| `scripts/browser.mjs:250` | *"measured at 121.76ms and two thirds of a page load"* | true as the reason T-015-03 made the change, and a reader can take it for the cost of a load today. A load is now about 31 ms and the sleep is not in it |
+| `vitest.config.ts:33` | *"All four report 22 files and 1,250 tests passing"* | a dated A/B record of T-015-06's own measurement. 24 files and 1,293 tests now |
+| `package.json`, the `//verify:quick` key | *"bare, it runs all 21 and costs about four seconds more"*; *"a full 685-file recipe check"*; 2.85 / 2.90 / 2.94s | 24 files and 695 files. **The 2.9s figure was not re-measured by T-017-01** and should be re-run rather than adjusted |
+| `docs/active/stories/S-015-where-the-checking-happens.md:11, 19, 20, 26, 27, 49` | *"fifteen minutes"*, 14.80s, 918.46s, 468.91s, 436.90s, 4,263 loads, 511.56s, *"56% of all sweep time"* | superseded twice — first by the 7 August survey, now by §13. The story's ordering of the work still holds; none of its numbers do |
+| `docs/active/stories/S-017-stop-paying-for-the-old-gate.md:24-30` | 3.30s, 70.70s, 71.35s, 142.05s, 30.29 ms — each a single run | **all four confirmed in direction**; three are 2–4% optimistic against three consecutive runs at load 3–12. §13.2 gives the corrected figures |
+| `docs/active/tickets/T-015-02:14` | *"without costing anyone fifteen minutes"* | about two and a half minutes |
+| `docs/active/tickets/T-015-05:15, 56` | *"the fifteen-minute one"*; *"one run on 9 August 2026 put the sweep pair at 142s"* | the ticket already says to quote T-017-01's figure. It is 146.13s as a sum of the two sweeps and 146.84s as a pipeline |
+| `docs/active/tickets/T-015-06:14` | *"about two seconds of a fifteen-minute problem"* | about 1.5 seconds of a two-and-a-half-minute one — which sharpens that ticket's own point rather than blunting it |
+| `docs/active/tickets/T-017-02:48` | *"§5 counted 2,133 `go()` calls against `2130 page views` printed"* | 2,337 against 2,334. The mechanism it cites is unchanged and was re-counted — §13.5 |
+| `docs/active/work/**` — 13 files, including `T-015-01/review.md`, `T-015-03/review.md`, `T-015-04/research.md` and `T-016-03/review.md` | the figures each attempt measured at the time | **not to be corrected.** They are dated records of what was true when the work was done, which is the same rule §13 is written under |
+
+**One near-miss, checked and cleared:** [filter.md](filter.md)'s four *fifteen minutes* are the
+standing dial's stop, not the gate. Nothing in that file quotes a checking cost.
 
 ## Recorded and closed
 

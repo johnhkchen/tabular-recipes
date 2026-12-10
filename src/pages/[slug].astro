@@ -1,153 +1,155 @@
 ---
+/*
+ * One dish, one page — and where the pages that went used to be.
+ *
+ * This route builds two quite different things, and the `moved` prop is which:
+ *
+ *   627 dish pages. One per `dish:`, carrying every vessel the dish was written for. Most
+ *   dishes were written once and the page is the page it always was; the 45 that were written
+ *   two or three times carry a pane per vessel — see src/components/Vessels.astro.
+ *
+ *   58 forwarding addresses. Every `kit:` variant used to be a whole second page of a dish
+ *   already on the shelf, and those URLs were live before the merge: src/data/counters.json
+ *   lists all 58, 38 recipes pair with one, and a reader may have one in a saved plan or a
+ *   bookmark. So each keeps answering: the canonical link, one sentence naming where the dish
+ *   went, and a press that opens it. It carries no table, no clock and no card — it is not a
+ *   second page of the dish, it is where the dish's second page used to be. An edge 301 would
+ *   spare the press and is a Cloudflare concern rather than a build one;
+ *   docs/gaps/one-dish-one-page.md §3 says why it is not written here.
+ */
 import fs from 'node:fs';
 import path from 'node:path';
 import Base from '../layouts/Base.astro';
-import RecipeTable from '../components/RecipeTable.astro';
-import CookModes from '../components/CookModes.astro';
-import Timeline from '../components/Timeline.astro';
-import AddToPlan from '../components/AddToPlan.astro';
+import Vessels from '../components/Vessels.astro';
 import recipes from '../generated/recipes.json';
 import { counterByName } from '../lib/counters.ts';
+import { dishPageOf, dishes, movedPages, vesselsOf } from '../lib/dishes.ts';
 import { buildTree, type RawRecipe } from '../lib/tree.ts';
 import { layout } from '../lib/layout.ts';
 import { url } from '../lib/url.ts';
 
-const all = recipes as unknown as RawRecipe[];
-const titles = new Map(all.map((r) => [r.slug, r.title]));
-
 export function getStaticPaths() {
-  return (recipes as unknown as RawRecipe[]).map((recipe) => {
-    // Built once here and handed to all three views, so the table, the panes and the clock
-    // are demonstrably reading the same tree.
-    const tree = buildTree(recipe);
-    return {
-      params: { slug: recipe.slug },
-      props: {
-        recipe,
-        tree,
-        grid: layout(tree),
-        source: fs.readFileSync(path.resolve(recipe.path), 'utf8'),
-      },
-    };
-  });
+  const all = recipes as unknown as RawRecipe[];
+
+  const pages = dishes(all).map((dish) => ({
+    params: { slug: dish.slug },
+    props: {
+      recipe: dish,
+      /*
+       * Built once here and handed to all three views, so the table, the panes and the clock
+       * are demonstrably reading the same tree. One per vessel: a lid is a different recipe,
+       * not a different rendering of one, so it gets its own tree and its own schedule.
+       */
+      vessels: vesselsOf(dish, all).map((recipe) => {
+        const tree = buildTree(recipe);
+        return {
+          recipe,
+          tree,
+          grid: layout(tree),
+          source: fs.readFileSync(path.resolve(recipe.path), 'utf8'),
+        };
+      }),
+      all,
+      moved: null,
+      movedTo: null,
+    },
+  }));
+
+  const forwards = movedPages(all).map(({ recipe, to }) => ({
+    params: { slug: recipe.slug },
+    props: {
+      recipe,
+      vessels: [],
+      all,
+      moved: to,
+      // The dish's own title, not its `dish:` key: the sentence is read by a person.
+      movedTo: dishPageOf(recipe, all)!.title,
+    },
+  }));
+
+  return [...pages, ...forwards];
 }
 
-const { recipe, tree, grid, source } = Astro.props;
+const { recipe, vessels, all, moved, movedTo } = Astro.props;
 
 // The counter you would most likely have bought it from leads the trail back.
 const home = counterByName.get(recipe.counters[0]);
-
-/*
- * Whether the variant switcher may carry the washing-up counts.
- *
- * All of them or none of them. This sentence is where a reader chooses between the braise and
- * the pressure-cooker version, so it is the one place the number decides an evening before the
- * page is even opened — but a count beside one variant and silence beside another reads as a
- * claim that the silent one washes nothing, and absent must never mean zero. Most of the
- * collection has not been annotated yet, so this is false almost everywhere and the sentence
- * renders exactly as it did before.
- */
-const variantCounts =
-  recipe.washingUp !== null && recipe.variants.every((v) => v.washingUpCount !== null);
-
-const facts = [
-  recipe.metadata.servings && { label: 'serves', value: recipe.metadata.servings },
-  // The label is the whole attribution: the value is the author's own `>> time:`, quoted, and
-  // this says so. It read "about", which was the site hedging a number it had not worked out —
-  // and put that word on the page twice, meaning something else again in the clock's "Needs you".
-  recipe.metadata.time && { label: 'recipe says', value: recipe.metadata.time },
-  { label: '', value: recipe.category },
-].filter(Boolean) as { label: string; value: string }[];
 ---
 
-<Base title={`${recipe.title} — One Table`} blurb={`${recipe.title} as a single table.`}>
-  <nav class="crumbs">
-    <a href={url()}>All counters</a>
-    {home && <span aria-hidden="true">→</span>}
-    {home && <a href={url(`menu/${home.slug}/`)}>{home.name}</a>}
-  </nav>
+{
+  moved ? (
+    <Base
+      title={`${recipe.title} — One Table`}
+      blurb={`${recipe.title} is now one of the ways to read ${movedTo}.`}>
+      {/*
+        Canonical, and no `refresh`.
 
-  <header class="masthead">
-    <h1>{recipe.title}</h1>
-    {recipe.aka.length > 0 && <p class="aka">also called {recipe.aka.join(' · ')}</p>}
-  </header>
+        A zero-delay meta refresh was the first draft and it was worse in two ways that matter.
+        It leaves the browser on one URL while the document is another, so `npm run verify:mobile`
+        measured the dish page and reported what it found under the retired address — a checker
+        that cannot say which page it is looking at is not a checker. And a refresh is the weakest
+        redirect there is: it is not a 301, it costs a round trip, and it is the reader's own
+        history it writes into. What replaces it is a signpost with the dish's name on it, which
+        is one press and never lies about where you are. The 301 belongs at the edge, and
+        docs/gaps/one-dish-one-page.md §3 says why it is not written here.
+      */}
+      <link rel="canonical" href={url(moved)} slot="head" />
 
-  <ul class="chips">
-    {
-      recipe.counters.map((name) => {
-        const counter = counterByName.get(name);
-        return (
-          <li class="clay-chip">
-            {counter ? <a href={url(`menu/${counter.slug}/`)}>{name}</a> : name}
-          </li>
-        );
-      })
-    }
-    {
-      facts.map((fact) => (
-        <li class="clay-chip">
-          {fact.label && `${fact.label} `}
-          <b>{fact.value}</b>
-        </li>
-      ))
-    }
-  </ul>
+      <nav class="crumbs">
+        <a href={url()}>All counters</a>
+        {home && <span aria-hidden="true">→</span>}
+        {home && <a href={url(`menu/${home.slug}/`)}>{home.name}</a>}
+      </nav>
 
-  {
-    recipe.variants.length > 0 && (
-      <p class="variants">
-        Also written for{' '}
-        {recipe.variants.map((variant, i) => (
-          <>
-            {i > 0 && ', '}
-            <a href={url(`${variant.slug}/`)}>{variant.kit ?? 'the plain way'}</a>
-            {variantCounts && ` (${variant.washingUpCount} to wash)`}
-          </>
-        ))}
-        .
+      <header class="masthead">
+        <h1>{recipe.title}</h1>
+      </header>
+
+      <p class="moved">
+        This is now one of the ways to read {movedTo} — same recipe, same timers, same
+        everything in the sink, on the dish's own page.
       </p>
-    )
-  }
-
-  <AddToPlan slug={recipe.slug} />
-
-  <CookModes recipe={recipe} tree={tree}>
-    <RecipeTable grid={grid} />
-  </CookModes>
-
-  {/*
-    Under the panes rather than inside the table pane: the clock is a fact about the recipe,
-    not one of the three ways of reading it, so it stays on screen whichever pane is showing.
-  */}
-  <Timeline recipe={recipe} tree={tree} />
-
-  {
-    recipe.cookware.length > 0 && (
-      <p class="kit-list">
-        <span class="label">You'll need</span> {recipe.cookware.join(' · ')}
+      <p class="moved-go">
+        <a class="clay-button" href={url(moved)}>Open {movedTo}</a>
       </p>
-    )
-  }
+    </Base>
+  ) : (
+    <Base title={`${recipe.title} — One Table`} blurb={`${recipe.title} as a single table.`}>
+      <nav class="crumbs">
+        <a href={url()}>All counters</a>
+        {home && <span aria-hidden="true">→</span>}
+        {home && <a href={url(`menu/${home.slug}/`)}>{home.name}</a>}
+      </nav>
 
-  {
-    recipe.pairsWith.length > 0 && (
-      <section class="pairs">
-        <h2>Goes with</h2>
-        <ul class="shelf">
-          {recipe.pairsWith.map((slug) => (
-            <li class="clay-surface">
-              <a href={url(`${slug}/`)}>
-                <h3>{titles.get(slug) ?? slug}</h3>
-              </a>
-            </li>
-          ))}
-        </ul>
-      </section>
-    )
-  }
+      <header class="masthead">
+        <h1>{recipe.title}</h1>
+        {recipe.aka.length > 0 && <p class="aka">also called {recipe.aka.join(' · ')}</p>}
+      </header>
 
-  <details class="source">
-    <summary>See how it is written</summary>
-    <pre><code>{source}</code></pre>
-  </details>
-</Base>
+      <Vessels vessels={vessels} all={all} />
+    </Base>
+  )
+}
+
+<style is:global>
+  /*
+   * The forwarding pages, and only them: 58 of the 685 URLs, each carrying one sentence. Global
+   * because it is one rule and a scoped block would stamp data-astro-cid-* onto every element
+   * on all 685 pages to style a paragraph on 58 of them.
+   */
+  .moved {
+    margin: 1.5rem 0 0;
+    max-width: 38rem;
+    font-size: 1.05rem;
+    color: var(--clay-ink-soft);
+  }
+  .moved-go {
+    margin: 1.25rem 0 0;
+  }
+  /* A press a thumb can land on, at every width check-touch sweeps. */
+  .moved-go .clay-button {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.75rem;
+  }
+</style>

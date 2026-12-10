@@ -5,6 +5,26 @@
   "name": "tabular-recipes",
   "compatibility_date": "2026-07-31",
 
+  // Said out loud because the default would say the opposite: `preview_urls` follows `workers_dev`
+  // when unstated, and a `routes` block turns `workers_dev` off. This does NOT put the live
+  // deployment on workers.dev — recipes.b28.dev stays the only route traffic arrives on. It asks
+  // that each uploaded version get its own address to look at before it is promoted.
+  //
+  // As of T-015-04 that address does not exist yet, and this line alone will not create it.
+  // Preview URLs are a non-versioned setting: two versions uploaded with this key present came
+  // back with an ID and no URL, and the hostname the documented format predicts answers Cloudflare
+  // error 1042 — no Worker here. The account agrees: GET /workers/scripts/tabular-recipes/subdomain
+  // reports `previews_enabled: false`, and the PATCH that would flip it is refused to a wrangler
+  // OAuth session with 10405, "Method not allowed for this authentication scheme". It needs the
+  // dashboard toggle or an API token.
+  //
+  // The key stays anyway, and not out of optimism: once someone does turn Preview URLs on, a
+  // `wrangler versions deploy` run with this key ABSENT would compute preview_urls = workers_dev =
+  // false and turn it straight back off. This is the line that stops the promotion path silently
+  // undoing the fix. Whether `versions deploy` applies it at all is untested — no token exists to
+  // test it with.
+  "preview_urls": true,
+
   "assets": {
     "directory": "./dist",
 

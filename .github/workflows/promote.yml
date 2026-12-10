@@ -1,0 +1,169 @@
+name: Promote
+
+# Build once, promote once.
+#
+# Today Cloudflare rebuilds on every push to main, which means the artifact CI verified is thrown
+# away and a fresh, unverified one ships. This workflow closes that: `wrangler versions upload`
+# puts a version on Cloudflare WITHOUT moving traffic, the mobile sweep runs against the very bytes
+# that were uploaded, and `wrangler versions deploy` promotes THAT SAME VERSION by ID. Nothing
+# rebuilds between the upload and the promotion.
+#
+# THE GATE IS ON THE PROMOTION, NOT ON THE MERGE. Merges keep flowing into trunk — a queue in front
+# of main is the exact thing trunk-based development exists to prevent. A red sweep here means fix
+# forward, or put the previous version back:
+#
+#     wrangler deployments list                                    # find the previous version ID
+#     wrangler versions deploy <previous-version-id> --percentage 100
+#
+# It never means a blocked trunk. There is no staging branch, no release branch and no version
+# branch: staging is an environment, and the whole mechanism is two wrangler verbs against trunk.
+#
+# ---------------------------------------------------------------------------------------------
+# THIS WORKFLOW CANNOT PUBLISH IN ITS CURRENT STATE, AND THAT IS DELIBERATE.
+#
+# It is dispatch-only, and its first step refuses to continue without CLOUDFLARE_API_TOKEN — which
+# does not exist in this repository (`gh secret list` is empty). Push-to-main therefore behaves
+# exactly as it did before this file was written: Cloudflare watches main, rebuilds, and deploys.
+#
+# Two things a person has to do before the `push:` block below may be uncommented, in this order:
+#
+#   1. Add the repository secret CLOUDFLARE_API_TOKEN (Workers Scripts:Edit on account
+#      caaec605822549aee441310a1c77bb43) and the repository variable CLOUDFLARE_ACCOUNT_ID.
+#   2. DISCONNECT Cloudflare's Git integration for the tabular-recipes Worker. Until that is done,
+#      enabling the push trigger means two systems deploy the same commit and which one wins is a
+#      race. This is the step that must not be skipped.
+#
+# Dispatch it by hand first and watch it go green. Only then uncomment the trigger.
+# ---------------------------------------------------------------------------------------------
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    # Upload, a full mobile sweep, and a promotion. The sweep is the long part.
+    timeout-minutes: 45
+    env:
+      # A literal path: scripts/browser.mjs reads CHROME_BIN straight into CHROME and both checkers
+      # gate on existsSync(), so a bare name exits 2 as though Chrome were missing. Proven on
+      # ubuntu-latest by the sweep job in ci.yml.
+      CHROME_BIN: /usr/bin/google-chrome
+      # Read once, here. Never echoed, never passed as a flag, never written to $GITHUB_ENV or the
+      # step summary. wrangler picks both of these up from the environment.
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      # 1. Refuse early and loudly. The `secrets` context is not available in `if:` at either job or
+      #    step level, so presence has to be tested through env — and it is a failure rather than a
+      #    skip on purpose: a skipped job reads green, and a deploy path that reads green without
+      #    deploying is worse than one that stops.
+      - name: Refuse to go on without a token
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::error::No CLOUDFLARE_API_TOKEN. Nothing was built, uploaded or deployed." >&2
+            echo "Add the repository secret CLOUDFLARE_API_TOKEN (Workers Scripts:Edit), then" >&2
+            echo "disconnect Cloudflare's Git integration so two systems are not both deploying." >&2
+            exit 1
+          fi
+          if [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::error::No CLOUDFLARE_ACCOUNT_ID repository variable." >&2
+            exit 1
+          fi
+          echo "token present; account $CLOUDFLARE_ACCOUNT_ID"
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - run: npm ci
+
+      - name: Say which browser this is, before spending minutes on it
+        run: |
+          set -euo pipefail
+          test -x "$CHROME_BIN" || { echo "not executable: $CHROME_BIN" >&2; exit 1; }
+          "$CHROME_BIN" --version
+
+      # 2. The cheap gate first. Fifteen seconds that can save an upload.
+      - run: npm run verify
+
+      # 3. THE ONE BUILD. Everything downstream is this directory.
+      - run: npm run build
+
+      - name: Take the fingerprint of what is about to be uploaded
+        run: |
+          set -euo pipefail
+          before=$(find dist -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d' ' -f1)
+          echo "DIST_BEFORE=$before" >> "$GITHUB_ENV"
+          echo "dist/ is $before ($(find dist -type f | wc -l) files)"
+
+      # 4. Upload without moving traffic. Measured: recipes.b28.dev kept serving the previously
+      #    deployed version across two uploads while T-015-04 was establishing this.
+      - name: Upload a version — no traffic moves here
+        run: |
+          set -euo pipefail
+          npx wrangler versions upload \
+            --tag "ci-${GITHUB_SHA::8}" \
+            --message "${GITHUB_REF_NAME}@${GITHUB_SHA::8} — uploaded by Promote, not yet gated" \
+            | tee /tmp/upload.log
+          # wrangler is the exit code that matters, not tee's.
+          test "${PIPESTATUS[0]}" -eq 0
+          id=$(grep -oE 'Worker Version ID: *[0-9a-f-]{36}' /tmp/upload.log | tail -1 | awk '{print $NF}')
+          test -n "$id" || { echo "could not read a version ID out of the upload" >&2; exit 1; }
+          echo "VERSION_ID=$id" >> "$GITHUB_ENV"
+          echo "uploaded $id"
+
+      # 5. THE GATE. npm run verify:mobile, whole and unpiped — `cmd | tail` reports tail's status,
+      #    which is how T-010-03 once certified an aborted sweep as passing. A red result here stops
+      #    the promotion below and nothing else: trunk is untouched, and the version that is already
+      #    live stays live.
+      - name: The sweep — this is the gate
+        run: npm run verify:mobile
+
+      # 6. verify:mobile begins with `npm run build`, so dist/ was written again. That rebuild is of
+      #    the local directory, not of the version — but saying so is worth less than showing it.
+      #    If these two fingerprints differ, the build is not reproducible and the pages that were
+      #    swept are not the pages that were uploaded, so the promotion must not happen.
+      - name: Show the swept bytes are the uploaded bytes
+        run: |
+          set -euo pipefail
+          after=$(find dist -type f -exec sha256sum {} + | sort -k2 | sha256sum | cut -d' ' -f1)
+          echo "before $DIST_BEFORE"
+          echo "after  $after"
+          test "$DIST_BEFORE" = "$after" || {
+            echo "::error::dist/ differs across the sweep — the uploaded version is not what was checked." >&2
+            exit 1
+          }
+
+      # 7. Promote THAT version, by ID. Not "the latest" — naming the latest is how a rebuild sneaks
+      #    in between the check and the thing that ships.
+      - name: Promote the version that was swept
+        run: |
+          set -euo pipefail
+          echo "promoting $VERSION_ID"
+          npx wrangler versions deploy --version-id "$VERSION_ID" --percentage 100 --yes
+
+      - name: Say what is live now
+        run: |
+          set -euo pipefail
+          echo "uploaded and promoted: $VERSION_ID"
+          npx wrangler deployments list | tail -20
+          {
+            echo "### Promoted \`$VERSION_ID\`"
+            echo ""
+            echo "Same version at both ends — uploaded before the sweep, promoted after it, no"
+            echo "rebuild in between. Roll back with:"
+            echo ""
+            echo '```'
+            echo "wrangler versions deploy <previous-version-id> --percentage 100"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

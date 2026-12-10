@@ -422,3 +422,145 @@ Ranked by how much of the shelf each one unlocks, not by how much anyone wants t
 Not on this list, deliberately: **a fourth dial**, for equipment, servings or lead time. S-010's
 argument against a composite score is also an argument against a control panel, and the four
 things above are all cheaper and all fix the data rather than the interface.
+
+---
+
+## The sink dial after T-016-02 — measured on 8 August 2026
+
+Everything above was measured on 7 August 2026 and is left exactly as it was. This section is a
+second measurement, taken after T-016-02 annotated the Bakery, Panadería and Cha Chaan Teng
+shelves, and it is dated separately so no figure here can be mistaken for one of that survey's.
+
+**`washing-up` went from 177 recipes to 331 — 25.8% of the collection to 48.3%.** The coverage
+table at the top of this page still reads 177, and that is correct for the date it carries.
+
+**A correction to the table S-016 and T-016-02 both print.** Two of its four rows are sums of
+overlapping shelves rather than counts of distinct recipes. Bakery · Panadería · Cha Chaan Teng is
+**154 distinct recipes, not 164** — ten sit on two of the three at once. The seven-shelf tail
+(Deli · Dim Sum · Phở & Bánh Mì · Ramen · Pizzeria · Diner · Smokehouse) is **245 distinct**, and
+the sum of its shelves is 267 rather than the 287 printed. The appliance row is the only one with
+no overlap, and its 139/139 reproduces exactly. The `0 — 0%` on the bakery row was exact: not one
+of the 154 carried a line.
+
+### Coverage, before and after, all 22 counters
+
+| counter | recipes | before | after |
+| --- | --: | --: | --: |
+| Bakery | 107 | 0 — 0% | **107 — 100%** |
+| The Bowl Shop | 103 | 20 — 19% | 24 — 23% |
+| Diner | 77 | 11 — 14% | 21 — 27% |
+| One Pot | 73 | 73 — 100% | 73 — 100% |
+| Deli | 62 | 6 — 10% | 22 — 35% |
+| Meat and Three | 53 | 19 — 36% | 22 — 42% |
+| Curry House | 47 | 12 — 26% | 12 — 26% |
+| Shawarma Counter | 44 | 8 — 18% | 12 — 27% |
+| Japanese Home Cooking | 38 | 3 — 8% | 3 — 8% |
+| Taquería | 34 | 8 — 24% | 13 — 38% |
+| Pizzeria | 32 | 4 — 13% | 5 — 16% |
+| Panadería | 30 | 0 — 0% | **30 — 100%** |
+| Dim Sum Counter | 30 | 3 — 10% | 11 — 37% |
+| Cha Chaan Teng | 27 | 0 — 0% | **27 — 100%** |
+| Ramen Shop | 27 | 3 — 11% | 3 — 11% |
+| Instant Pot | 25 | 25 — 100% | 25 — 100% |
+| Smokehouse | 21 | 3 — 14% | 3 — 14% |
+| The Air Fryer & the Pot | 21 | 21 — 100% | 21 — 100% |
+| Thai Kitchen | 21 | 4 — 19% | 4 — 19% |
+| Takeout Counter | 20 | 6 — 30% | 7 — 35% |
+| The Slow Cooker | 20 | 20 — 100% | 20 — 100% |
+| Phở & Bánh Mì | 18 | 2 — 11% | 3 — 17% |
+
+Seven shelves are now complete. Nine others moved without being touched, because a recipe sits on
+more than one counter — the Deli gains 16 breads and cakes, the Diner 10, Dim Sum 8.
+
+### The new distribution
+
+| things to wash | 0 | 1 | 2 | 3 | 4 | 5 | 6 |
+| --- | --: | --: | --: | --: | --: | --: | --: |
+| before (177) | 1 | 55 | 62 | 36 | 15 | 6 | 2 |
+| the 154 added | 1 | 24 | 47 | 50 | 28 | 4 | 0 |
+| **after (331)** | **2** | **79** | **109** | **86** | **43** | **10** | **2** |
+
+Mean 2.13 → **2.38**; median 2 either way. The bakery shelves run slightly heavier than the
+appliance shelves (mean 2.60) for a reason a cook would recognise: a cake is a bowl, a second bowl
+and a tin, where a braise is a pot.
+
+`nothing` is now written twice rather than once — `memphis-dry-rub` and `thick-toast`, a slice
+under the grill with butter and condensed milk on it.
+
+### What the stops should become — and this page is not changing them
+
+`dials.ts:107-113` sets the stops at **1, 3 and 5**, chosen against the 177. Against the 331:
+
+| stop | passes | share of the 331 that answer |
+| --: | --: | --: |
+| ≤ 1 | 81 | 24% |
+| ≤ 2 | 190 | 57% |
+| ≤ 3 | 276 | 83% |
+| ≤ 4 | 319 | 96% |
+| ≤ 5 | **329** | **99%** |
+
+**The top stop has stopped being a filter.** Set the sink dial to *up to five things to wash* and
+it excludes two recipes out of 331. The middle stop, at 3, now passes 83% — so two of the three
+stops give a reader nearly the same answer, and the third is the only one doing work.
+
+**The recommendation is 1 · 2 · 3.** That reads 24% · 57% · 83%: three genuinely different
+answers, one dish's worth of washing up apart from each other, and the top stop still excludes the
+45 recipes that are four things or more. It is also the shape the vocabulary already has —
+*One thing · Two things · Three things* are the words `washingUpWord()` prints.
+
+**T-016-02 deliberately did not make this change**, and the reason is worth keeping: the stops
+cannot be chosen honestly until the data exists, and it still only half exists. **354 recipes are
+still silent, and they are not a random 354** — seven shelves are complete and the other fifteen
+are between 8% and 42%. A stop picked today is picked against the shelves that answered, which is
+the exact mistake this section is recording. The next pass to annotate a whole shelf should
+re-measure this table before anyone edits `dials.ts`.
+
+### The reversal: the sink is no longer the field this site can say least about
+
+**Measured on 9 August 2026, against the same 685 recipes.** All three figures below are counts of
+recipes the dial *cannot* answer for, taken from `canAnswer()` itself rather than from the
+annotation totals above, so they are the numbers the filter actually behaves on.
+
+| dial | what it measures | cannot say, before T-016-02 | cannot say, now |
+| --- | --- | --: | --: |
+| Time you're standing there | `handsOnMinutes` | 416 — 60.7% | **416 — 60.7%** |
+| Things to wash | `washingUpCount` | 508 — 74.2% | **354 — 51.7%** |
+| On the table by | `elapsedMinutes` | 24 — 3.5% | 24 — 3.5% |
+
+**The order has swapped at the top.** For eleven months the sink was the field the site could say
+least about, and every page in this directory that ranks the gaps says so. It is now second.
+**The standing dial is the collection's weakest field, at 416 unanswered of 685** — and it did not
+get worse; the sink got better, by 154 recipes, and passed it.
+
+The standing figure's 416 is also the harder 416. `washing-up` is absent where nobody has read the
+recipe yet, and the fix is reading. `handsOnEvidence()` returns `unknown` where the *timers* do not
+support a figure, so a third of that shelf is not waiting on a reader at all — it is waiting on
+vocabulary and on prep steps that were never timed. The two are not the same kind of silence and
+should not be planned as if they were.
+
+**`dials.test.ts` asserted this order and the assertion was correct until today.** Its comment said
+that a reversal meant the filter was answering a different collection and that the design deserved
+re-reading rather than a green run. That is what this section is. The assertion has been moved to
+the order above, and its comment now names the next reversal to watch for: the standing dial being
+annotated back under the sink, which the two fixes below would begin.
+
+**Does this move the ranked list?** No — and it is worth saying why, because the ranking was made
+when the sink looked worse and it survives being re-read.
+
+- **#1 (time the 21 air-fryer prep steps) and #2 (`reduce`/`thicken` and the eleven no-cost
+  words) are both standing-dial work**, and they were already #1 and #2. The reversal does not
+  promote them; it removes the last argument for demoting them. Anyone who read the old order and
+  concluded that the sink should be served first now has the opposite reading in front of them.
+- **Together they are measured at 37 recipes** — 21 from the air fryer, 16 from the first two
+  timer words — which would take the standing dial from 416 unanswered to roughly 379 and leave it
+  still the weakest of the three by a clear margin. **One more sink pass on the scale of T-016-02
+  would not restore the old order either.** The two fields are not in a race; they are both a long
+  way behind the clock, and the ranking's actual criterion — how much shelf each fix unlocks per
+  unit of work — is untouched by which of the two is momentarily larger.
+- **Neither fix is performed here.** T-016-02 annotates recipes and records measurements; it does
+  not touch `time.ts`, `dials.ts`, or the air-fryer timers.
+
+The one thing that does change is what the top of this page should say next time it is rewritten.
+*Only the clock speaks for nearly everything* is still true. *The sink is the worst of the three*
+is not, and the coverage table dated 7 August should not be edited to hide that — it should be
+re-measured, in whole, by the pass that next has cause to.

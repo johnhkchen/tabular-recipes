@@ -541,6 +541,30 @@ main {
   font-style: italic;
 }
 
+/*
+ * What the recipe wants out of a cupboard. Soft ink, because it is a condition rather than a
+ * finding, and it sits above the sentence for the same reason: you have the wok or you do not.
+ */
+.results .needs {
+  margin: 0;
+  color: var(--clay-ink-soft);
+  font-size: 0.92rem;
+}
+
+/*
+ * What the author said goes wrong. Full ink — it is the most valuable sentence on the card and
+ * the one the whole endpoint grew 33% to carry.
+ *
+ * NOT coloured by level, and this is the same refusal the two shelves above make: green on
+ * "Forgiving" and red on "Unforgiving" would be a legend nobody was given, read by a reader who
+ * cannot always see it, over a sentence that already says the thing in words. The small gap is
+ * the only mark it gets — it separates the author's voice from the site's figures.
+ */
+.results .slack {
+  margin: 0.25rem 0 0;
+  font-size: 0.92rem;
+}
+
 kbd {
   padding: 0.05em 0.4em;
   font: inherit;

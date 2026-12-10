@@ -4,9 +4,10 @@
  * kept. Writes nothing.
  *
  *   npm run build
- *   node scripts/check-touch.mjs                       # every page, at 375px and 390px
- *   node scripts/check-touch.mjs --width 375           # one width
+ *   node scripts/check-touch.mjs                       # every page, at 375px, 390px and 768px
+ *   node scripts/check-touch.mjs --width 375           # one width, and it says what that drops
  *   node scripts/check-touch.mjs / /list/ /miso-ramen/ # a few pages
+ *   node scripts/check-touch.mjs --also overflow       # both questions, one traversal
  *
  * Exits 0 if everything is reachable, 1 if something is not, 2 if it could not look.
  *
@@ -14,8 +15,13 @@
  * measured the result with a throwaway rig and then deleted it. Four of their reviews end with
  * the same sentence: nothing in the repository would notice if a later edit put a control back
  * to 24px. This is that notice. It is a sibling of check-overflow.mjs in every way — same
- * plumbing, same exit codes, no dependencies, deliberately outside `npm run verify` because it
- * needs a browser CI may not have. `npm run verify:mobile` runs both.
+ * plumbing, same walk, same exit codes, no dependencies, deliberately outside `npm run verify`
+ * because it needs a browser CI may not have.
+ *
+ * THIS FILE IS A QUESTION, NOT A SWEEP. The probe below and the words it prints are what it owns;
+ * the traversal is browser.mjs's, shared with check-overflow.mjs. Run it and its question is asked
+ * over one walk of every route; `npm run verify:mobile` runs `check-overflow --also touch`, which
+ * asks both questions on the same page loads instead of loading all 778 routes a second time.
  *
  * ---- what it claims -------------------------------------------------------
  *
@@ -29,8 +35,28 @@
  *   4. .cell--ingredient is `sticky` below 44rem and `static` above it — the pinned column is
  *      a narrow-width behaviour and must not leak onto a desktop
  *
- * Claim 4 needs a width on each side of the breakpoint, so it also runs once at 768px, where
- * the answer must be the opposite.
+ * Claim 4 needs a width on each side of the breakpoint, so 768px is the third of the three widths
+ * in `browser.mjs`'s WIDTHS, where the answer must be the opposite.
+ *
+ * ---- what the third width costs, since somebody will ask ------------------
+ *
+ * A third of this run. 710 pages load again at 768px and each says one boolean:
+ * `.cell--ingredient` must not compute to `position: sticky`. 627 of the 710 built pages carry a
+ * table at all, so scoping the pass to those would save 83 loads — 11.7% — and would change the
+ * page-view count this run prints, which is the one number a before-and-after comparison of this
+ * script rests on. That is not a trade; T-015-03 measured it and kept the pass whole.
+ *
+ * It was 685 of 710 until T-016-04, which gave each dish one page and left the 58 `kit:` variants
+ * as forwarding addresses carrying no table. The page total did not move, so the saving grew from
+ * 1.2% to 11.7% and the reason for not taking it did not change: the count this run prints is
+ * what a comparison rests on.
+ *
+ * It is kept for what it buys, not out of habit: the pinned column is the one narrow-width
+ * behaviour that would be invisible on a desktop if it leaked, because a leaked sticky column
+ * looks perfectly ordinary until the table is wide enough to scroll under it. Nothing else on
+ * the board makes that claim. What was wrong was never the cost — it was that the width did not
+ * appear in the default, so a reader counting widths off the command line saw two and got three.
+ * T-017-02 finished that: both questions now take their widths from one list, in one file.
  *
  * ---- what it does not count, and why --------------------------------------
  *
@@ -54,29 +80,34 @@
  * Measuring either box alone reports a fault on one of those two and misses it on the other.
  * The union reports both correctly and needs no exemption at all.
  *
- * /list/ is empty until a plan is in localStorage, so this seeds one before loading it. A check
- * that silently skipped the busiest page on the site would be worse than no check.
+ * /list/ is empty until a plan is in localStorage, so this seeds one and loads the page again
+ * before probing it. A check that silently skipped the busiest page on the site would be worse
+ * than no check. Those are the only page loads in the walk that are not one per route per width —
+ * one extra per width, three in a full run — and they are shared: a question asked alongside this
+ * one gets its look at `/list/` as it loads, before the seed, which is the page it was reading
+ * before.
  */
-import { existsSync } from 'node:fs';
-import { relative, resolve } from 'node:path';
-import { BY_HAND, CHROME, ROOT, launch, open, pages, serve, viewport, watchBuild } from './browser.mjs';
+import { pathToFileURL } from 'node:url';
+import { asked, options, sweep } from './browser.mjs';
 
 /* ---- arguments ----------------------------------------------------------- */
 
-const argv = process.argv.slice(2);
-const flag = (name, fallback) => {
-  const i = argv.indexOf(`--${name}`);
-  return i === -1 ? fallback : argv[i + 1];
-};
-const root = resolve(ROOT, flag('root', 'dist'));
-const widths = String(flag('width', '375,390')).split(',').map(Number);
-const only = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
+/*
+ * Widths, root and routes are parsed for every question the same way — browser.mjs's options(),
+ * whose default is the three widths in WIDTHS.
+ *
+ * It used to name two and run three: 768 was appended to whatever the caller asked for, so the
+ * only way to learn how wide this sweep really goes was to count navigations — which is what
+ * T-015-01 had to do. Then this file's own default named all three, and check-overflow's named one
+ * and took the other two off the command line. Now there is one list and both questions read it.
+ */
+const { root, widths, also, only } = options(process.argv.slice(2));
 
 /** The floor, in one place, because it is the number the whole story is written around. */
 const THUMB = 44;
 
-/** Above `snug` the pinned column must be gone. One width is enough to prove a negative here. */
-const DESKTOP = 768;
+/** `snug`, 44rem — where the pinned column lives. Above it, claim 4 must come back false. */
+const SNUG = 704;
 
 /*
  * How much unseen table counts as "the table continues past the edge".
@@ -169,46 +200,43 @@ const PROBE = `(() => {
 
   const out = { short: [...worst.values()].sort((a, b) => a.h - b.h) };
 
-  const scroller = document.querySelector('.table-scroll');
+  /*
+   * THE TABLE ON SCREEN, NOT THE FIRST ONE IN THE MARKUP.
+   *
+   * One table per page held until T-016-04 gave 45 dishes a pane per vessel they were written
+   * for, and every pane past the first is hidden. Three of the four questions below were asked
+   * of the document — querySelector('.table-scroll'), every td.cell on the page, the first
+   * .table-well — and a cell in a display:none subtree measures 0px, so every one of those 45
+   * pages reported a 0px tap target that no thumb was ever going to miss. Worse, on a page opened
+   * at a vessel fragment the scroller and the well could be two different tables, which is a
+   * comparison of one table's overflow against another table's cue.
+   *
+   * So all four are asked of one table: the first scroller a reader can actually see, and the
+   * well, cells and ingredient column inside it.
+   */
+  const onScreen = (el) => el && !el.closest('[hidden]') && el.getBoundingClientRect().width > 0;
+  const scroller = [...document.querySelectorAll('.table-scroll')].find(onScreen);
   if (scroller) {
-    const cells = [...document.querySelectorAll('td.cell')];
-    const ingredient = document.querySelector('.cell--ingredient');
+    const well = scroller.closest('.table-well');
+    const cells = [...scroller.querySelectorAll('td.cell')];
+    const ingredient = scroller.querySelector('.cell--ingredient');
     const room = scroller.scrollWidth - scroller.clientWidth;
     out.table = {
       shortestCell: cells.length ? round(Math.min(...cells.map((c) => c.getBoundingClientRect().height))) : null,
       overflows: room > UNSEEN,
       over: room,
-      says: document.querySelector('.table-well').hasAttribute('data-more'),
+      says: well ? well.hasAttribute('data-more') : false,
       pinned: ingredient ? getComputedStyle(ingredient).position === 'sticky' : null,
     };
   }
   return out;
 })()`;
 
-/* ---- the sweep ----------------------------------------------------------- */
+/* ---- the question -------------------------------------------------------- */
 
-if (!existsSync(root)) {
-  console.error(`No build at ${relative(ROOT, root)}/. Run: npm run build`);
-  console.error(BY_HAND);
-  process.exit(2);
-}
-if (!existsSync(CHROME)) {
-  console.error(`No browser at ${CHROME}. Set CHROME_BIN to one, or install Chrome.`);
-  console.error(BY_HAND);
-  process.exit(2);
-}
-
-const routes = only.length
-  ? only
-  : pages(root)
-      .sort()
-      .map((file) => '/' + relative(root, file).replace(/index\.html$/, ''));
-
-const build = watchBuild(root);
-const { server, port } = await serve(root);
-let chrome;
+let views = 0;
 let faults = 0;
-let checked = 0;
+let seeded = false;
 
 /** Said once per distinct fault, not once per page: 658 identical lines teach nothing. */
 const already = new Set();
@@ -219,105 +247,103 @@ const say = (key, line) => {
   console.log(line);
 };
 
-try {
-  chrome = await launch();
-  const page = await open(chrome.wsUrl);
-  const base = `http://127.0.0.1:${port}`;
-  let seeded = false;
+/** What browser.mjs's walk asks on every page it opens, and what this file says back. */
+export const question = {
+  name: 'touch',
+  probe: PROBE,
+  faults: () => faults,
 
-  for (const width of [...widths, DESKTOP]) {
-    const narrow = width <= 704; /* `snug`, 44rem — where the pinned column lives */
-    const metrics = viewport(width);
-    for (const route of routes) {
-      if (!(await page.go(`${base}${route}`, metrics))) {
-        console.error(`could not hold ${route} at ${width}px — skipped`);
-        faults++;
-        continue;
-      }
-      /* The plan has to be in place before the page reads it, so seed and load again. */
-      if (route.startsWith('/list')) {
-        if (!seeded) {
-          await page.evaluate(SEED_PLAN);
-          seeded = true;
-        }
-        if (!(await page.go(`${base}${route}`, metrics))) continue;
-        await page.evaluate('new Promise((r) => setTimeout(r, 0))');
-      }
+  /*
+   * Claim 4 is a negative — the pinned column must be gone above 44rem — and a negative needs a
+   * width on the far side of the breakpoint. The default has one. A caller who narrows the widths
+   * past it is not doing anything wrong, but they are no longer making that claim, and a check
+   * that disappears without saying so is how coverage goes missing.
+   */
+  start(widths) {
+    if (widths.some((w) => w > SNUG)) return;
+    console.error(
+      `no width above ${SNUG}px in this run, so nothing here checks that the ingredient column ` +
+        `stops being pinned above 44rem. Add one — 768 is the default's third width.`,
+    );
+  },
 
-      const seen = await page.evaluate(PROBE);
-      checked++;
-      /*
-       * Said before the desktop branch returns, not after the phone checks. A third of this run
-       * is the 768px pass, and with the counter below the `continue` it printed nothing for the
-       * whole of it — a tool that looks hung for five minutes is a tool nobody runs twice.
-       */
-      if (checked % 100 === 0) console.error(`  …${checked} pages`);
-
-      /* Above the breakpoint only claim 4 is being made; the rest is the desktop drawing. */
-      if (width === DESKTOP) {
-        if (seen.table?.pinned === true) {
-          say(`leak`, `LEAKS    ${width}px  ${route}  the ingredient column is still pinned above 44rem`);
-        }
-        continue;
-      }
-
-      for (const one of seen.short) {
-        say(
-          `${one.what}@${width}`,
-          `SHORT    ${width}px  ${route}  <${one.what}> is ${one.h}px, wants ${THUMB}` +
-            (one.text ? `  "${one.text}"` : '') +
-            (one.n > 1 ? `  (×${one.n} here)` : ''),
-        );
-      }
-
-      if (seen.table) {
-        if (seen.table.shortestCell !== null && seen.table.shortestCell < THUMB - 0.5) {
-          say(
-            `cell@${width}`,
-            `SHORT    ${width}px  ${route}  the shortest table cell is ${seen.table.shortestCell}px, wants ${THUMB}`,
-          );
-        }
-        if (seen.table.overflows !== seen.table.says) {
-          say(
-            `more@${width}`,
-            `LIES     ${width}px  ${route}  the table ${seen.table.overflows ? 'scrolls' : 'fits'} ` +
-              `(${seen.table.over}px past the edge) but data-more is ${seen.table.says ? 'set' : 'absent'}`,
-          );
-        }
-        if (narrow && seen.table.pinned === false) {
-          say(
-            `unpinned@${width}`,
-            `LOOSE    ${width}px  ${route}  the ingredient column is not pinned below 44rem`,
-          );
-        }
-      }
+  /* The plan has to be in place before the page reads it, so seed and load again. */
+  async prepare(page, { route, url, metrics }) {
+    if (!route.startsWith('/list')) return;
+    if (!seeded) {
+      await page.evaluate(SEED_PLAN);
+      seeded = true;
     }
-  }
-} catch (problem) {
-  console.error(`Could not finish: ${problem.message}`);
-  console.error(BY_HAND);
-  chrome?.child.kill();
-  server.close();
-  process.exit(2);
+    if (!(await page.go(url, metrics))) return false;
+    await page.evaluate('new Promise((r) => setTimeout(r, 0))');
+  },
+
+  look(seen, { route, width }) {
+    views++;
+
+    /* Above the breakpoint only claim 4 is being made; the rest is the desktop drawing. */
+    if (width > SNUG) {
+      if (seen.table?.pinned === true) {
+        say(`leak`, `LEAKS    ${width}px  ${route}  the ingredient column is still pinned above 44rem`);
+      }
+      return;
+    }
+
+    for (const one of seen.short) {
+      say(
+        `${one.what}@${width}`,
+        `SHORT    ${width}px  ${route}  <${one.what}> is ${one.h}px, wants ${THUMB}` +
+          (one.text ? `  "${one.text}"` : '') +
+          (one.n > 1 ? `  (×${one.n} here)` : ''),
+      );
+    }
+
+    if (!seen.table) return;
+    if (seen.table.shortestCell !== null && seen.table.shortestCell < THUMB - 0.5) {
+      say(
+        `cell@${width}`,
+        `SHORT    ${width}px  ${route}  the shortest table cell is ${seen.table.shortestCell}px, wants ${THUMB}`,
+      );
+    }
+    if (seen.table.overflows !== seen.table.says) {
+      say(
+        `more@${width}`,
+        `LIES     ${width}px  ${route}  the table ${seen.table.overflows ? 'scrolls' : 'fits'} ` +
+          `(${seen.table.over}px past the edge) but data-more is ${seen.table.says ? 'set' : 'absent'}`,
+      );
+    }
+    if (seen.table.pinned === false) {
+      say(
+        `unpinned@${width}`,
+        `LOOSE    ${width}px  ${route}  the ingredient column is not pinned below 44rem`,
+      );
+    }
+  },
+
+  summary({ widths, skipped }) {
+    const widthList = widths.join('px, ') + 'px';
+    const wrong = faults + skipped;
+    return wrong === 0
+      ? `\n${views} page views at ${widthList} — everything a thumb has to hit is ${THUMB}px, ` +
+          `the table says when it continues, and the pinned column stays below 44rem.`
+      : `\n${views} page views at ${widthList} — ${wrong} faults, ${already.size} distinct. ` +
+          `Each is printed once, on the first page it was seen.`;
+  },
+};
+
+/* ---- run it, if this is the file node was given -------------------------- */
+
+/*
+ * Imported for its question — `--also touch` over on check-overflow.mjs, which is what
+ * `npm run verify:mobile` runs — this file starts nothing. Given to node, it sweeps: its own
+ * question first, then whatever `--also` names, all on one traversal.
+ */
+const ELSEWHERE = {
+  overflow: new URL('./check-overflow.mjs', import.meta.url).href,
+  touch: new URL('./check-touch.mjs', import.meta.url).href,
+};
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const questions = await asked(question, also, ELSEWHERE);
+  process.exit(await sweep({ root, widths, only, questions }));
 }
-
-chrome.child.kill();
-server.close();
-
-if (build.moved()) {
-  console.error(
-    `\n${relative(ROOT, root)}/ changed while this was reading it — a build running alongside, ` +
-      `most likely. Nothing above is evidence either way. Re-run against a build standing still.`,
-  );
-  process.exit(2);
-}
-
-const widthList = [...widths, DESKTOP].join('px, ') + 'px';
-console.log(
-  faults === 0
-    ? `\n${checked} page views at ${widthList} — everything a thumb has to hit is ${THUMB}px, ` +
-        `the table says when it continues, and the pinned column stays below 44rem.`
-    : `\n${checked} page views at ${widthList} — ${faults} faults, ${already.size} distinct. ` +
-        `Each is printed once, on the first page it was seen.`,
-);
-process.exit(faults === 0 ? 0 : 1);

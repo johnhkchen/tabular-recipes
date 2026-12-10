@@ -14,6 +14,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import recipes from '../generated/recipes.json';
+import { needsOf } from '../components/asks.ts';
+import { dealt } from '../components/order.ts';
 import { TARGETS } from '../components/situation.ts';
 import { buildSchedule, handsOnEvidence } from '../lib/schedule.ts';
 import { costOf, servingsOf } from '../lib/scaling.ts';
@@ -38,6 +40,9 @@ interface Item {
   scaled?: number[][];
   keepsText?: string;
   keepsCharacter?: string;
+  slack?: string;
+  slackReason?: string;
+  needs?: string[];
 }
 
 const all = recipes as unknown as RawRecipe[];
@@ -64,24 +69,39 @@ const rawFind = (recipe: RawRecipe) =>
     .toLowerCase();
 
 describe('the endpoint itself', () => {
-  it('is JSON, one entry per recipe, sorted by title', () => {
+  /*
+   * It was `sorted by title` until T-016-05, and the assertion was the alphabet spelled out.
+   * The order the endpoint ships is now the counters' own — the front of every shelf first —
+   * because the browser never sorts and this file is the last place the order is decided.
+   * src/components/order.ts holds the standard; this asserts the endpoint obeys it.
+   */
+  it('is JSON, one entry per recipe, in the shelves’ order', () => {
     expect(response.headers.get('content-type')).toBe('application/json; charset=utf-8');
     expect(index).toHaveLength(all.length);
-    expect(index.map((i) => i.title)).toEqual([...index.map((i) => i.title)].sort((a, b) => a.localeCompare(b)));
+    expect(index.map((i) => i.slug)).toEqual(dealt(all));
+    expect(index.map((i) => i.title)).not.toEqual(
+      [...index.map((i) => i.title)].sort((a, b) => a.localeCompare(b)),
+    );
   });
 
   /*
-   * Twelve keys on every recipe and four more that are there only where the recipe said
-   * something. Absent rather than null, so 639 entries with no vessel and 547 with nothing said
-   * about keeping cost the file nothing at all — JSON.stringify drops an undefined.
+   * Twelve keys on every recipe and ten more that are there only where the recipe earned them.
+   * Absent rather than null, so 639 entries with no vessel, 547 with nothing said about keeping,
+   * 269 with nothing said about slack, 461 asking for nothing a kitchen lacks and 627 that are
+   * read at their own slug cost the file nothing at all — JSON.stringify drops an undefined.
    */
-  it('gives every recipe the same twelve keys, and the optional four only where earned', () => {
+  it('gives every recipe the same twelve keys, and the optional eight only where earned', () => {
     const always = [
       'slug', 'title', 'counters', 'find',
       'elapsedMinutes', 'handsOnMinutes', 'longestHandsOnMinutes', 'washingUpCount', 'evidence',
       'writtenServings', 'waitMinutes', 'untimedCount',
     ].sort();
-    const sometimes = ['capacityServings', 'vessel', 'scaled', 'keepsText', 'keepsCharacter'];
+    const sometimes = [
+      'capacityServings', 'vessel', 'scaled', 'keepsText', 'keepsCharacter',
+      'slack', 'slackReason', 'needs',
+      // The 58 `kit:` variants, which read at their dish's page rather than at their own slug.
+      'page', 'dish',
+    ];
     const wrong = index.filter((i) => {
       const keys = Object.keys(i);
       return (
@@ -214,8 +234,22 @@ describe('what is in the sink', () => {
     expect(item('beef-bourguignon').washingUpCount).toBe(3);
   });
 
+  /*
+   * The subject is taken from the collection rather than named, and that is not fussiness. This
+   * read `blondies` until dcd8ac6 gave blondies a sink line, and then it failed — not because the
+   * endpoint was wrong but because a recipe had been read. T-016-02 is annotating 508 files and
+   * its own path list is recipes/, docs/gaps/filter.md and its work directory, so it cannot reach
+   * this file to move the slug on; naming a different one here just relocates the same failure.
+   *
+   * What is being asserted is a fact about the endpoint — a recipe nobody has read carries null
+   * and not zero — so it asks the collection which recipe that is today. The real-zero case above
+   * stays named, because memphis-dry-rub genuinely washes nothing and that is a fact about the
+   * recipe rather than about how far anyone has got.
+   */
   it('carries null — not zero — for a recipe that never declared one', () => {
-    expect(item('blondies').washingUpCount).toBeNull();
+    const unread = all.find((recipe) => !recipe.washingUp);
+    expect(unread, 'every recipe now declares a sink line — name one that does not').toBeDefined();
+    expect(item(unread!.slug).washingUpCount).toBeNull();
   });
 
   it('agrees with every declaration in the collection', () => {
@@ -223,6 +257,69 @@ describe('what is in the sink', () => {
       (recipe) => item(recipe.slug).washingUpCount !== (recipe.washingUp?.count ?? null),
     );
     expect(wrong.map((r) => r.slug)).toEqual([]);
+  });
+});
+
+/*
+ * The two things the author wrote that used to stop at the recipe page.
+ *
+ * Both are carried verbatim, and the point of testing them at this boundary rather than in
+ * asks.ts is the word verbatim: asks.ts holds the rule, and this holds the endpoint to shipping
+ * the collection's own answers instead of a second opinion about them.
+ */
+describe('what the author said', () => {
+  it('carries the level and the reason together, on all 426 that speak, and neither otherwise', () => {
+    const spoken = all.filter((recipe) => recipe.slack);
+    expect(spoken).toHaveLength(426);
+    const wrong = all.filter((recipe) => {
+      const entry = item(recipe.slug);
+      return recipe.slack
+        ? entry.slack !== recipe.slack.level || entry.slackReason !== recipe.slack.reason
+        : 'slack' in entry || 'slackReason' in entry;
+    });
+    expect(wrong.map((recipe) => recipe.slug)).toEqual([]);
+  });
+
+  /*
+   * A level with nothing after it is not a reading — slack.ts spends a paragraph on it and this
+   * is the endpoint agreeing. Half a field is worse than none, because the half that survives is
+   * the vibe and the half that is lost is the value.
+   */
+  it('never ships a level without its reason', () => {
+    const half = index.filter((entry) => Boolean(entry.slack) !== Boolean(entry.slackReason));
+    expect(half.map((entry) => entry.slug)).toEqual([]);
+    expect(index.filter((entry) => entry.slackReason === '')).toEqual([]);
+  });
+
+  it('carries exactly the equipment asks.ts names, on 229 recipes, absent rather than empty', () => {
+    const wrong = all.filter((recipe) => {
+      const expected = needsOf(recipe.cookware);
+      const got = item(recipe.slug).needs;
+      return expected ? String(got) !== String(expected) : got !== undefined;
+    });
+    expect(wrong.map((recipe) => recipe.slug)).toEqual([]);
+    expect(index.filter((entry) => entry.needs)).toHaveLength(229);
+    expect(index.filter((entry) => entry.needs?.length === 0)).toEqual([]);
+  });
+
+  it('draws a correct entry for a recipe that said neither', () => {
+    // conchas names no cookware and no slack; both keys are simply not there.
+    const quiet = item('conchas');
+    expect('slack' in quiet).toBe(false);
+    expect('needs' in quiet).toBe(false);
+    expect(quiet.title).toBe(all.find((r) => r.slug === 'conchas')!.title);
+
+    // bagels named no cookware but did say what goes wrong; mashed-potatoes is the other way.
+    expect(item('bagels').needs).toBeUndefined();
+    expect(item('bagels').slackReason).toBe(all.find((r) => r.slug === 'bagels')!.slack!.reason);
+    expect(item('mashed-potatoes').slack).toBeUndefined();
+    expect(item('mashed-potatoes').needs).toEqual(['ricer']);
+  });
+
+  it('names what a reader would be stopped by, in the author’s words', () => {
+    expect(item('maamoul').needs).toEqual(['food processor', 'maamoul mould']);
+    expect(item('french-vanilla-ice-cream').needs).toEqual(['ice cream maker']);
+    expect(item('pad-thai').needs).toContain('wok');
   });
 });
 

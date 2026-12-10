@@ -408,7 +408,8 @@
         {
           "title": "Fried Rice",
           "items": [
-            "egg-fried-rice"
+            "egg-fried-rice",
+            "pork-fried-rice"
           ]
         },
         {
@@ -429,7 +430,8 @@
           "items": [
             "general-tsos-chicken",
             "sesame-chicken",
-            "orange-chicken"
+            "orange-chicken",
+            "kung-pao-chicken"
           ]
         },
         {
@@ -788,14 +790,28 @@
           "items": [
             "pad-thai",
             "pad-see-ew",
-            "pad-kee-mao"
+            "pad-kee-mao",
+            "khao-soi"
           ]
         },
         {
           "title": "Rice",
           "items": [
             "coconut-rice",
-            "pad-krapow"
+            "pad-krapow",
+            "khao-pad"
+          ]
+        },
+        {
+          "title": "Dessert",
+          "items": [
+            "mango-sticky-rice"
+          ]
+        },
+        {
+          "title": "Drinks",
+          "items": [
+            "thai-iced-tea"
           ]
         },
         {
@@ -1295,14 +1311,17 @@
             "rib-tips",
             "smoked-chicken",
             "smoked-turkey-breast",
-            "smoked-bologna"
+            "smoked-bologna",
+            "smoked-sausage"
           ]
         },
         {
           "title": "Sauce on the table",
           "items": [
             "barbecue-sauce",
-            "barbecue-dip"
+            "barbecue-dip",
+            "alabama-white-sauce",
+            "carolina-mustard-sauce"
           ]
         },
         {
@@ -1334,6 +1353,12 @@
           "title": "Dessert",
           "items": [
             "banana-pudding"
+          ]
+        },
+        {
+          "title": "Drinks",
+          "items": [
+            "sweet-tea"
           ]
         }
       ]

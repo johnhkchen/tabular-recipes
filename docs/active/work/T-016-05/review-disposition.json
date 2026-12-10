@@ -1,0 +1,7 @@
+{
+  "disposition": "note",
+  "reason": null,
+  "criterion_quote": "`npm run verify` passes and `npm run verify:mobile` passes, both with the exit code taken from the command rather than a pipeline.",
+  "evidence_citation": "docs/active/work/T-016-05/vitest-at-HEAD.log",
+  "summary": "verify:mobile passes at exit 0, and verify exits 1 only on collection-count assertions that fail identically with this ticket's five files reverted to HEAD, because T-016-06 grew the collection from 685 to 693 recipes while this ran."
+}

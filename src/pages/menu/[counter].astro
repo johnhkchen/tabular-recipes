@@ -6,6 +6,7 @@
 import Base from '../../layouts/Base.astro';
 import recipes from '../../generated/recipes.json';
 import { counters, menuFor, principalIngredients } from '../../lib/counters.ts';
+import { pageOf } from '../../lib/dishes.ts';
 import type { RawRecipe } from '../../lib/tree.ts';
 import { url } from '../../lib/url.ts';
 
@@ -14,11 +15,21 @@ export function getStaticPaths() {
   return counters
     .map((counter) => menuFor(counter, all))
     .filter((menu) => menu.count > 0)
-    .map((menu) => ({ params: { counter: menu.counter.slug }, props: { menu } }));
+    .map((menu) => ({ params: { counter: menu.counter.slug }, props: { menu, all } }));
 }
 
-const { menu } = Astro.props;
+const { menu, all } = Astro.props;
 const { counter } = menu;
+
+/*
+ * Where an item goes when you press it.
+ *
+ * Membership is untouched by T-016-04 — the three appliance counters still hold the same 58
+ * dishes, because a recipe's shelf is its own `>> counters:` line and every one of those 58
+ * records is still here. What changed is that a `kit:` variant no longer has a page of its
+ * own: it is a vessel on its dish's page, so this item opens the dish at that vessel.
+ */
+const itemHref = (recipe: RawRecipe) => url(pageOf(recipe, all));
 
 /*
  * Shelf talk. A recipe page can only ever show you one dish, so the sentence comparing it to
@@ -65,7 +76,7 @@ const aboutItem = (title: string, slug: string) =>
           <ul>
             {section.items.map((recipe) => (
               <li>
-                <a href={url(`${recipe.slug}/`)} data-slug={recipe.slug}>
+                <a href={itemHref(recipe)} data-slug={recipe.slug}>
                   <span class="item-name">
                     {recipe.title}
                     {recipe.kit && <span class="kit">{recipe.kit}</span>}

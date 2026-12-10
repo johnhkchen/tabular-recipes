@@ -1,0 +1,7 @@
+{
+  "disposition": "note",
+  "reason": null,
+  "criterion_quote": "`npm run verify` passes, and `npm run verify:mobile` passes on a quiet tree with its exit code captured from the command.",
+  "evidence_citation": "docs/active/work/T-015-02/measurements.md",
+  "summary": "npm run verify passed in 6.38s, but npm run verify:mobile was aborted by other agents rebuilding the shared dist/ on all fourteen attempts, which is the exact problem this ticket's new isolated command exists to route around."
+}

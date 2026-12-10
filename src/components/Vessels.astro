@@ -1,0 +1,366 @@
+---
+/*
+ * One dish, and the vessels it has been written for.
+ *
+ * Forty-five of the collection's dishes were written more than once — a pot on a stove, and the
+ * same dish with the afternoon taken out of it. Each of those was a whole second page, with its
+ * own slug, its own row in the search index and its own card, so the collection counted the lid
+ * as a recipe. It is one dish. It gets one page, and the lid is a way of reading it.
+ *
+ * A vessel is NOT a view of the same data the way the table, the prep list and the clock are.
+ * It is a different recipe: different steps, different timers, a different sink, a different
+ * answer to how long it keeps. So each pane carries a whole recipe body — its own table, its own
+ * clock, its own annotations — and **nothing is reconciled**. Where the braise says `forgiving`
+ * and the Instant Pot says `narrow`, both sentences print, because both are true about their own
+ * pot and picking one would be data loss dressed as tidying.
+ *
+ * Same arrangement as CookModes below it: every pane is rendered here, server-side, and the
+ * control merely shows one and hides the rest. Nothing is fetched. With no JavaScript at all the
+ * vessels are simply all visible, one after another, which is honest rather than empty.
+ *
+ * A dish written only once — 582 of the 627 — renders no control and no pane heading. Its page
+ * is the page it always was.
+ */
+import RecipeTable from './RecipeTable.astro';
+import CookModes from './CookModes.astro';
+import Timeline from './Timeline.astro';
+import AddToPlan from './AddToPlan.astro';
+import { counterByName } from '../lib/counters.ts';
+import { pageOf, vesselAnchor } from '../lib/dishes.ts';
+import type { RawRecipe } from '../lib/tree.ts';
+import type { RecipeTree } from '../lib/tree.ts';
+import type { Grid } from '../lib/layout.ts';
+import { url } from '../lib/url.ts';
+
+export interface VesselView {
+  recipe: RawRecipe;
+  tree: RecipeTree;
+  grid: Grid;
+  /** The .cook file as written, for the "See how it is written" fold. */
+  source: string;
+}
+
+interface Props {
+  vessels: VesselView[];
+  /** The whole collection, so a pairing can be pointed at the page it is read on. */
+  all: RawRecipe[];
+}
+
+const { vessels, all } = Astro.props;
+const titles = new Map(all.map((r) => [r.slug, r.title]));
+const many = vessels.length > 1;
+
+/** "the plain way" is what the page called this before there were panes; it still is. */
+const nameOf = (recipe: RawRecipe) => recipe.kit ?? 'the plain way';
+
+/*
+ * Whether the control may carry the washing-up counts.
+ *
+ * All of them or none of them, and the rule is inherited from the sentence this control
+ * replaced. This is where a reader chooses between the braise and the pressure-cooker version,
+ * so it is the one place the number decides an evening before either pane is read — but a count
+ * beside one vessel and silence beside another reads as a claim that the silent one washes
+ * nothing, and absent must never mean zero.
+ */
+const showCounts = many && vessels.every((v) => v.recipe.washingUp !== null);
+
+const factsOf = (recipe: RawRecipe) =>
+  [
+    recipe.metadata.servings && { label: 'serves', value: recipe.metadata.servings },
+    // The label is the whole attribution: the value is the author's own `>> time:`, quoted.
+    recipe.metadata.time && { label: 'recipe says', value: recipe.metadata.time },
+    { label: '', value: recipe.category },
+  ].filter(Boolean) as { label: string; value: string }[];
+
+const uid = `vessels-${vessels[0].recipe.dish}`;
+---
+
+<div class="vessels" data-vessels>
+  {
+    many && (
+      <>
+        <h2 class="visually-hidden" id={`${uid}-ways`}>Written for</h2>
+        {/* Hidden until the script that makes it work has run; the panes below stand alone. */}
+        <div class="vesselbar" role="toolbar" aria-labelledby={`${uid}-ways`} data-vesselbar hidden>
+          {vessels.map((vessel, i) => (
+            <button
+              type="button"
+              class="vessel-pick"
+              data-vessel={vesselAnchor(vessel.recipe.kit)}
+              aria-pressed={i === 0 ? 'true' : 'false'}
+              aria-controls={vesselAnchor(vessel.recipe.kit)}
+              tabindex={i === 0 ? 0 : -1}>
+              {nameOf(vessel.recipe)}
+              {showCounts && (
+                <span class="pick-wash">{vessel.recipe.washingUp!.count} to wash</span>
+              )}
+            </button>
+          ))}
+        </div>
+      </>
+    )
+  }
+
+  {
+    vessels.map((vessel) => (
+      <section
+        class="vessel"
+        id={vesselAnchor(vessel.recipe.kit)}
+        data-vessel-pane={vesselAnchor(vessel.recipe.kit)}
+        aria-labelledby={many ? `${vesselAnchor(vessel.recipe.kit)}-t` : undefined}>
+        {many && (
+          <h2 class="vessel-title" id={`${vesselAnchor(vessel.recipe.kit)}-t`}>
+            {vessel.recipe.kit ? `In the ${vessel.recipe.kit}` : 'The plain way'}
+          </h2>
+        )}
+
+        <ul class="chips">
+          {vessel.recipe.counters.map((name) => {
+            const counter = counterByName.get(name);
+            return (
+              <li class="clay-chip">
+                {counter ? <a href={url(`menu/${counter.slug}/`)}>{name}</a> : name}
+              </li>
+            );
+          })}
+          {factsOf(vessel.recipe).map((fact) => (
+            <li class="clay-chip">
+              {fact.label && `${fact.label} `}
+              <b>{fact.value}</b>
+            </li>
+          ))}
+        </ul>
+
+        <AddToPlan slug={vessel.recipe.slug} />
+
+        <CookModes recipe={vessel.recipe} tree={vessel.tree}>
+          <RecipeTable grid={vessel.grid} />
+        </CookModes>
+
+        {/*
+          Under the panes rather than inside the table pane: the clock is a fact about the
+          recipe, not one of the three ways of reading it, so it stays on screen whichever pane
+          is showing. It is also where this vessel's own slack, washing-up and keeps are printed
+          — which is why it is inside the vessel and not under all of them.
+        */}
+        <Timeline recipe={vessel.recipe} tree={vessel.tree} />
+
+        {vessel.recipe.cookware.length > 0 && (
+          <p class="kit-list">
+            <span class="label">You'll need</span> {vessel.recipe.cookware.join(' · ')}
+          </p>
+        )}
+
+        {vessel.recipe.pairsWith.length > 0 && (
+          <section class="pairs">
+            <h2>Goes with</h2>
+            <ul class="shelf">
+              {vessel.recipe.pairsWith.map((slug) => {
+                const other = all.find((r) => r.slug === slug);
+                return (
+                  <li class="clay-surface">
+                    <a href={url(other ? pageOf(other, all) : `${slug}/`)}>
+                      <h3>{titles.get(slug) ?? slug}</h3>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        <details class="source">
+          <summary>See how it is written</summary>
+          <pre><code>{vessel.source}</code></pre>
+        </details>
+      </section>
+    ))
+  }
+</div>
+
+<style>
+  /* ---- the control --------------------------------------------------- */
+
+  /*
+   * `hidden` alone does not hide this. The browser's `[hidden] { display: none }` lives in the
+   * user-agent sheet, and ANY author `display` beats the user-agent origin no matter how
+   * specific it is — so without this line the control is on screen, and completely dead, on
+   * every page whose script never arrives.
+   */
+  .vesselbar[hidden] {
+    display: none;
+  }
+  .vesselbar {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.35rem;
+    margin: 0 0 1.5rem;
+    border-radius: var(--clay-radius-pill);
+    background: var(--clay-well);
+    box-shadow: var(--clay-shadow-well);
+  }
+  .vessel-pick {
+    appearance: none;
+    border: 0;
+    padding: 0.5rem 1.15rem;
+    border-radius: var(--clay-radius-pill);
+    font: inherit;
+    font-family: var(--clay-font-body);
+    font-size: 1rem;
+    color: var(--clay-ink-soft);
+    background: var(--clay-surface-raised);
+    box-shadow: var(--clay-shadow-raised);
+    cursor: pointer;
+    transition: var(--clay-press);
+  }
+  .vessel-pick:hover {
+    color: var(--clay-ink);
+    transform: translateY(-1px);
+  }
+  .vessel-pick:active {
+    transform: translateY(1px) scale(0.99);
+    box-shadow: var(--clay-shadow-pressed);
+  }
+  .vessel-pick:focus-visible {
+    outline: 3px solid color-mix(in srgb, var(--clay-primary) 45%, transparent);
+    outline-offset: 2px;
+  }
+  /* The chosen one is pushed in — and says so in weight as well as colour. */
+  .vessel-pick[aria-pressed='true'] {
+    background: var(--clay-primary);
+    color: var(--clay-on-primary);
+    font-weight: 600;
+    box-shadow: var(--clay-shadow-pressed);
+    transform: none;
+  }
+  /* The number that decides the evening, quieter than the name but never off the button. */
+  .pick-wash {
+    display: block;
+    font-size: 0.78rem;
+    font-weight: 400;
+    opacity: 0.85;
+  }
+
+  /* ---- panes --------------------------------------------------------- */
+
+  .vessel[hidden] {
+    display: none;
+  }
+  .vessel + .vessel {
+    margin-top: 3rem;
+  }
+  .vessel-title {
+    font-family: var(--clay-font-display);
+    font-size: 1.5rem;
+    margin: 0 0 0.75rem;
+  }
+  /* Once the control works, the pane's own heading would only repeat the button. */
+  .vessels[data-enhanced] .vessel + .vessel {
+    margin-top: 0;
+  }
+  .vessels[data-enhanced] .vessel-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /*
+   * A cook holding a phone one-handed has to be able to hit these, and the buttons carry two
+   * lines when the washing-up counts are on them, so the minimum is a floor and not padding to
+   * be re-derived every time the type moves.
+   */
+  @media (max-width: 34rem) {
+    .vesselbar {
+      display: flex;
+      width: 100%;
+    }
+    .vessel-pick {
+      flex: 1 1 8rem;
+      padding: 0.5rem 0.6rem;
+      min-height: 2.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .vessel-pick {
+      transition: none;
+    }
+    .vessel-pick:hover,
+    .vessel-pick:active {
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  /*
+   * One vessel at a time, and the fragment says which.
+   *
+   * The 58 retired variant URLs forward to `<dish>/#vessel-<kit>`, and every menu, pairing and
+   * search card links the same way, so the fragment is not a nicety here — it is how a reader
+   * who asked for the Instant Pot version arrives at it. It is read on load and on every
+   * hashchange, and pressing a button writes it back with replaceState so the address bar keeps
+   * describing what is on screen without burying the page the reader came from under history.
+   */
+  document.querySelectorAll<HTMLElement>('[data-vessels]').forEach((root) => {
+    const bar = root.querySelector<HTMLElement>('[data-vesselbar]');
+    const buttons = [...root.querySelectorAll<HTMLButtonElement>('.vessel-pick')];
+    const panes = new Map(
+      [...root.querySelectorAll<HTMLElement>('[data-vessel-pane]')].map((pane) => [
+        pane.dataset.vesselPane!,
+        pane,
+      ]),
+    );
+    if (!bar || buttons.length < 2 || panes.size < 2) return;
+
+    const first = buttons[0].dataset.vessel!;
+
+    function show(next: string, focusButton = false) {
+      const chosen = panes.has(next) ? next : first;
+      for (const [name, pane] of panes) pane.hidden = name !== chosen;
+      buttons.forEach((button) => {
+        const on = button.dataset.vessel === chosen;
+        button.setAttribute('aria-pressed', String(on));
+        button.tabIndex = on ? 0 : -1;
+        if (on && focusButton) button.focus();
+      });
+      return chosen;
+    }
+
+    buttons.forEach((button, i) => {
+      button.addEventListener('click', () => {
+        const chosen = show(button.dataset.vessel!);
+        history.replaceState(null, '', `${location.pathname}${location.search}#${chosen}`);
+      });
+      button.addEventListener('keydown', (event) => {
+        const step =
+          event.key === 'ArrowRight' || event.key === 'ArrowDown'
+            ? 1
+            : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+              ? -1
+              : 0;
+        let target = -1;
+        if (step) target = (i + step + buttons.length) % buttons.length;
+        else if (event.key === 'Home') target = 0;
+        else if (event.key === 'End') target = buttons.length - 1;
+        if (target < 0) return;
+        event.preventDefault();
+        show(buttons[target].dataset.vessel!, true);
+      });
+    });
+
+    const fromHash = () => show(location.hash.replace(/^#/, ''));
+
+    window.addEventListener('hashchange', fromHash);
+
+    // Last: unhide the control and take over the panes, so a page whose script never arrives
+    // is left with every vessel readable one after another.
+    bar.hidden = false;
+    root.dataset.enhanced = '';
+    fromHash();
+  });
+</script>

@@ -1,20 +1,30 @@
 # Smokehouse — what is missing
 
-**21 recipes, 14 of them only here.** The pit has eight things on it, both sauces are written, and the
-old header's two complaints are gone: there is cornbread — two of them — and there is a hushpuppy.
+**25 recipes, 16 of them only here.** The pit has nine things on it, there are four sauces on the
+table, and the old header's two complaints are gone: there is cornbread — two of them — and there is a
+hushpuppy.
 
-What is missing is **the regional sauce set** and one meat: Alabama white, Carolina mustard and Kansas
-City thick are three tables that each unlock a printed line, and there is no smoked sausage. The
-brisket carries its salt-and-pepper rub inline, which is the whole of that rub; a separate file would
-be one ingredient row and a whisk.
+**The regional sauce split is written.** That was this page's loudest complaint and T-016-06 answered
+it: `alabama-white-sauce` is what smoked chicken is dipped in north of Birmingham and
+`carolina-mustard-sauce` is what pulled pork arrives under in the South Carolina midlands, and neither
+is a variation on the red one. **The third of the three, Kansas City thick, was not written**, because
+it is already here under a generic name: `barbecue-sauce` is ketchup, molasses and brown sugar
+simmered down, which is that sauce. A fourth red sauce would have been a count, not an answer.
+
+`smoked-sausage` closes the meat gap — a pit board sells brisket, ribs, pork and links, and the links
+were the one missing — and `sweet-tea` is the drink, brewed and sweetened hot, which none of the other
+three drinks on the site is.
+
+The brisket carries its salt-and-pepper rub inline, which is the whole of that rub; a separate file
+would be one ingredient row and a whisk.
 
 ---
 
 ## What it has
 
-**From the pit.** smoked-brisket · burnt-ends · chopped-pork · smoked-pork-ribs · rib-tips · smoked-chicken · smoked-turkey-breast · smoked-bologna
+**From the pit.** smoked-brisket · burnt-ends · chopped-pork · smoked-pork-ribs · rib-tips · smoked-chicken · smoked-turkey-breast · smoked-bologna · smoked-sausage
 
-**Sauce on the table.** barbecue-sauce · barbecue-dip
+**Sauce on the table.** barbecue-sauce · barbecue-dip · alabama-white-sauce · carolina-mustard-sauce
 
 **Rubs and brines.** memphis-dry-rub · jerk-marinade · turkey-brine
 
@@ -24,27 +34,22 @@ be one ingredient row and a whisk.
 
 **Dessert.** banana-pudding
 
+**Drinks.** sweet-tea
+
 ---
 
 ## What it is missing
 
-1. **Smoked sausage / hot links**.
-
-2. **Pecan pie** — the rest of the dessert list. `peach-cobbler` is written; this one waits on a pie
+1. **Pecan pie** — the rest of the dessert list. `peach-cobbler` is written; this one waits on a pie
    shell being consumed rather than re-derived.
 
-3. **Sweet tea** — the drink. Three are written and not one of them is brewed and sweetened.
-
-4. **Mac and cheese** — `macaroni-and-cheese` is written and is shelved at Meat and Three only. Whether
+2. **Mac and cheese** — `macaroni-and-cheese` is written and is shelved at Meat and Three only. Whether
    it should also print here is a board judgement rather than an edit; both counters sell it.
 
 ---
 
 ## Components it would need
 
-- **Alabama white sauce**, **Carolina mustard sauce**, **Kansas City thick sauce** — one sauce is written and
-  **the regional split is the entire story of this counter.** Three short tables would say more about
-  barbecue than any single recipe could.
 - **Cornbread batter** — baked in a hot greased skillet so the edge fries. Also needed at Meat and Three.
 - **Hushpuppy batter** — cornmeal, a little sugar or not depending on the state, dropped by the spoon.
 - **A beef rub** — salt and coarse pepper, and nothing else. `memphis-dry-rub` is paprika and brown sugar, and

@@ -21,11 +21,22 @@ import recipes from '../generated/recipes.json';
 import { DIALS } from '../components/dials.ts';
 import { CONTROLS } from '../components/situation.ts';
 import { menus } from '../lib/counters.ts';
+import { dishes } from '../lib/dishes.ts';
 import type { RawRecipe } from '../lib/tree.ts';
 import { url } from '../lib/url.ts';
 
 const all = recipes as unknown as RawRecipe[];
 const open = menus(all);
+
+/*
+ * What the collection counts.
+ *
+ * 627, not 685. Forty-five of these dishes were written more than once — the same dish with the
+ * afternoon taken out of it — and until T-016-04 each of those 58 second versions had its own
+ * page and was counted as a recipe, so the number on this line counted 58 lids as dishes. It
+ * counts dishes now, and it is also exactly the number of recipe pages the site builds.
+ */
+const dishCount = dishes(all).length;
 
 // A few names off each menu, so a panel shows what is actually behind it.
 const teaser = (slugs: RawRecipe[]) =>
@@ -43,7 +54,7 @@ const teaser = (slugs: RawRecipe[]) =>
   <header class="masthead">
     <h1>Everything you'd otherwise buy</h1>
     <p>
-      {all.length} recipes, each drawn as one table: ingredients down the left, what you do with
+      {dishCount} recipes, each drawn as one table: ingredients down the left, what you do with
       them across. Arranged by the counter you'd have got it from instead.
     </p>
   </header>
@@ -129,8 +140,21 @@ const teaser = (slugs: RawRecipe[]) =>
       }
     </div>
 
-    <p class="tally" aria-live="polite">Press <kbd>/</kbd> to search {all.length} recipes</p>
+    <p class="tally" aria-live="polite">Press <kbd>/</kbd> to search {dishCount} recipes</p>
   </div>
+
+  {/*
+    What put these first, said out loud.
+
+    An order the reader cannot account for is worse than the alphabet, because the alphabet at
+    least explains itself. This list is no longer A-to-Z, so the page says why in one sentence,
+    above the first card, in the words the counters use for themselves. It takes .tally's type
+    rather than a class of its own: this ticket's file list does not include src/styles/**, and a
+    sentence in the right words and the wrong size is the better half of that trade.
+  */}
+  <p class="order tally" data-order hidden>
+    Ordered the way the counters are: the front of every shelf first, then the next thing along.
+  </p>
 
   <ul class="results shelf" data-hits hidden></ul>
 
@@ -192,6 +216,7 @@ const teaser = (slugs: RawRecipe[]) =>
     tallyLine,
   } from '../components/dials.ts';
   import type { Settings } from '../components/dials.ts';
+  import { needsLine, slackLine } from '../components/asks.ts';
   import {
     NOBODY,
     SHOW_DROPPED,
@@ -205,7 +230,7 @@ const teaser = (slugs: RawRecipe[]) =>
     shelve,
     silence,
   } from '../components/situation.ts';
-  import type { Situation, SituationItem } from '../components/situation.ts';
+  import type { Shelf, Situation, SituationItem } from '../components/situation.ts';
 
   const input = document.querySelector<HTMLInputElement>('#finder-q');
   const hits = document.querySelector<HTMLUListElement>('[data-hits]');
@@ -216,13 +241,14 @@ const teaser = (slugs: RawRecipe[]) =>
   const notAtSizeCount = document.querySelector<HTMLElement>('[data-dropped-count]');
   const notAtSizeList = document.querySelector<HTMLUListElement>('[data-dropped-list]');
   const nothing = document.querySelector<HTMLElement>('.nothing');
+  const order = document.querySelector<HTMLElement>('[data-order]');
   const shelf = document.querySelector<HTMLElement>('[data-counters]');
   const tally = document.querySelector<HTMLElement>('.tally');
   const knobs = [...document.querySelectorAll<HTMLButtonElement>('[data-dial]')];
   const heads = [...document.querySelectorAll<HTMLButtonElement>('[data-situation]')];
 
   if (
-    input && hits && cannot && cannotCount && unsaidList && nothing && shelf && tally &&
+    input && hits && cannot && cannotCount && unsaidList && nothing && shelf && tally && order &&
     notAtSize && notAtSizeCount && notAtSizeList
   ) {
     const base = input.dataset.index!;
@@ -260,14 +286,18 @@ const teaser = (slugs: RawRecipe[]) =>
 
     /*
      * A card is a title and the lines somebody asked for: the reason it is on this list, then the
-     * figures the dials were set against. A plain search asks for neither and gets exactly the
-     * card it always did — one line, no class, the counters it sits on.
+     * figures the dials were set against. A plain search asks for neither and gets the counters
+     * it sits on — one line, no class, as it always did.
+     *
+     * Under all of that, two lines nobody asked for and everybody needed: what the recipe wants
+     * out of a cupboard, and what the author said goes wrong. See asks() below for why they are
+     * not conditional on anything.
      */
     const card = (item: SituationItem, lines: { text: string; cls?: string }[]) => {
       const li = document.createElement('li');
       li.className = 'clay-surface';
       const a = document.createElement('a');
-      a.href = `${home}${item.slug}/`;
+      a.href = `${home}${item.page ?? `${item.slug}/`}`;
       const h3 = document.createElement('h3');
       h3.textContent = item.title;
       a.append(h3);
@@ -281,6 +311,21 @@ const teaser = (slugs: RawRecipe[]) =>
       li.append(a);
       return li;
     };
+
+    /*
+     * What the recipe asks of you, on every card the page draws — the three shelves are all
+     * places a reader is choosing from, and choosing is the thing that used to happen before
+     * either of these lines was reachable.
+     *
+     * The kit goes above the judgement because it is a gate: you have an ice-cream machine or you
+     * do not, and no sentence about custard matters until that is settled. Both lines come back
+     * empty when the author said nothing, and card() skips an empty line — so a recipe that
+     * declared neither draws exactly the card it drew before this existed.
+     */
+    const asks = (item: SituationItem) => [
+      { text: needsLine(item), cls: 'needs' },
+      { text: slackLine(item), cls: 'slack' },
+    ];
 
     const more = (text: string) => {
       const li = document.createElement('li');
@@ -331,6 +376,7 @@ const teaser = (slugs: RawRecipe[]) =>
         cannot.hidden = true;
         notAtSize.hidden = true;
         nothing.hidden = true;
+        order.hidden = true;
         shelf.hidden = false;
         hush();
         tally.innerHTML = `Press <kbd>/</kbd> to search`;
@@ -341,12 +387,43 @@ const teaser = (slugs: RawRecipe[]) =>
         ? index.filter((item) => words.every((word) => item.find.includes(word)))
         : index;
 
+      /* The same 627 the masthead prints, read off the index the browser actually has. */
+      const dishesInIndex = new Set(index.map((item) => item.dish ?? item.slug)).size;
+
+      /*
+       * One card per dish, and the best answer any of its vessels can give.
+       *
+       * The index still holds all 685 written versions, because the pressure cooker's clock is a
+       * real answer to "under thirty minutes standing there" and the braise's is not — dropping
+       * it would lose a reader the one version that fits. But carnitas and carnitas-instant-pot
+       * are one thing on a shelf: drawing both would put the same dish on the page twice and
+       * count it twice in the sentence underneath. So a dish is shelved once, on the best shelf
+       * any of its vessels reaches, and its card links to that vessel.
+       *
+       * The plain way — "Carnitas" before "Carnitas, Instant Pot" — wins a tie, which is the
+       * right default for a reader who asked for neither. It used to win it by arriving first,
+       * because `matched` was in title order; it is a written rule now, because the list is in
+       * shelf order and the Instant Pot's own shelf leads with its lid. `dish` is the key that
+       * says which record is a lid: it is written on the 58 `kit:` rows and absent on the rest.
+       */
+      const RANK: Record<Shelf, number> = { match: 3, dropped: 2, unsaid: 1, out: 0 };
+      const best = new Map<string, { item: SituationItem; where: Shelf }>();
+      for (const item of matched) {
+        const where = shelve(item, settings, situation);
+        const dish = item.dish ?? item.slug;
+        const held = best.get(dish);
+        const better =
+          !held ||
+          RANK[where] > RANK[held.where] ||
+          (RANK[where] === RANK[held.where] && held.item.dish !== undefined && !item.dish);
+        if (better) best.set(dish, { item, where });
+      }
+
       const passes: SituationItem[] = [];
       const notAtThisSize: SituationItem[] = [];
       const unsaid: SituationItem[] = [];
       let failed = 0;
-      for (const item of matched) {
-        const where = shelve(item, settings, situation);
+      for (const { item, where } of best.values()) {
         if (where === 'match') passes.push(item);
         else if (where === 'dropped') notAtThisSize.push(item);
         else if (where === 'unsaid') unsaid.push(item);
@@ -358,6 +435,8 @@ const teaser = (slugs: RawRecipe[]) =>
       notAtSize.hidden = notAtThisSize.length === 0;
       cannot.hidden = unsaid.length === 0;
       nothing.hidden = passes.length > 0 || unsaid.length > 0 || notAtThisSize.length > 0;
+      /* The sentence belongs to the lists, so it appears when there is a list and not before. */
+      order.hidden = !nothing.hidden;
       nothing.textContent = sized
         ? 'Nothing on the shelf stretches that far. Try fewer days, or fewer people.'
         : dialsOn
@@ -372,24 +451,31 @@ const teaser = (slugs: RawRecipe[]) =>
        */
       hits.replaceChildren(
         ...passes.slice(0, SHOW_PASSES).map((item) =>
-          card(
-            item,
-            dialsOn || sized
+          card(item, [
+            ...(dialsOn || sized
               ? [
                   { text: sized ? reason(item, situation) : '', cls: 'reason' },
                   { text: dialsOn ? figures(scaledFor(item, situation), settings) : '', cls: 'figures' },
                 ]
-              : [{ text: item.counters.join(' · ') }],
-          ),
+              : [{ text: item.counters.join(' · ') }]),
+            ...asks(item),
+          ]),
         ),
       );
+      /*
+       * What sixty cards costs, now that the sixty are chosen by a judgement rather than by
+       * spelling. The rest are not scattered: they are further down the same counters, in the
+       * same order, and every counter page prints its whole menu with no cap on it. So the line
+       * says where they went as well as how many — a reader who wants the tail of a shelf can
+       * reach it by clearing the box, which is one press and puts the counters back.
+       */
       if (passes.length > SHOW_PASSES) {
         const rest = passes.length - SHOW_PASSES;
         hits.append(
           more(
             dialsOn || sized
-              ? `and ${rest} more — turn a dial down, or search`
-              : `and ${rest} more — keep typing`,
+              ? `and ${rest} more, further down these shelves — turn a dial down, or search`
+              : `and ${rest} more, further down these shelves — keep typing`,
           ),
         );
       }
@@ -398,7 +484,12 @@ const teaser = (slugs: RawRecipe[]) =>
       notAtSizeList.replaceChildren(
         ...notAtThisSize
           .slice(0, SHOW_DROPPED)
-          .map((item) => card(item, [{ text: dropped(item, settings, situation), cls: 'reason' }])),
+          .map((item) =>
+            card(item, [
+              { text: dropped(item, settings, situation), cls: 'reason' },
+              ...asks(item),
+            ]),
+          ),
       );
       if (notAtThisSize.length > SHOW_DROPPED) {
         notAtSizeList.append(more(`and ${notAtThisSize.length - SHOW_DROPPED} more that don’t`));
@@ -408,7 +499,12 @@ const teaser = (slugs: RawRecipe[]) =>
       unsaidList.replaceChildren(
         ...unsaid
           .slice(0, SHOW_UNSAID)
-          .map((item) => card(item, [{ text: silence(item, settings, situation), cls: 'unsaid' }])),
+          .map((item) =>
+            card(item, [
+              { text: silence(item, settings, situation), cls: 'unsaid' },
+              ...asks(item),
+            ]),
+          ),
       );
       if (unsaid.length > SHOW_UNSAID) {
         unsaidList.append(more(`and ${unsaid.length - SHOW_UNSAID} more we can’t say for`));
@@ -426,7 +522,7 @@ const teaser = (slugs: RawRecipe[]) =>
               fail: failed + notAtThisSize.length,
               unsaid: unsaid.length,
             })
-          : `${passes.length} of ${index.length} recipes`,
+          : `${passes.length} of ${dishesInIndex} recipes`,
         announceNow,
       );
     };

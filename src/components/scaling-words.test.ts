@@ -176,7 +176,7 @@ describe('the whole collection', () => {
 
   it('speaks for every recipe that declares a capacity, at every multiplier but one', () => {
     const bounded = all.filter((recipe) => recipe.capacity);
-    expect(bounded.length).toBe(46);
+    expect(bounded.length).toBe(47);
 
     for (const recipe of bounded) {
       for (const multiplier of MULTIPLIERS) {
@@ -196,9 +196,9 @@ describe('the whole collection', () => {
       if (read?.words) spoken += 1;
       else silent += 1;
     }
-    // design.md's figures: 389 unbounded and unknown, 296 that can say something.
+    // design.md's figures, re-counted after T-016-06 added ten recipes: 389 and 306.
     expect(silent).toBe(389);
-    expect(spoken).toBe(296);
+    expect(spoken).toBe(306);
   });
 
   it('packs to a small table because most recipes say the same thing', () => {

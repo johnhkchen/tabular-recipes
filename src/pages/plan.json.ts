@@ -11,6 +11,7 @@
  */
 import recipes from '../generated/recipes.json';
 import staplesData from '../data/staples.json';
+import { pageOf } from '../lib/dishes.ts';
 import type { RawRecipe } from '../lib/tree.ts';
 import type { PlanIngredient, PlanRecipe } from '../lib/plan.ts';
 import { matchesStaple } from '../lib/units.ts';
@@ -43,7 +44,8 @@ const stapleCached = (name: string): boolean => {
 };
 
 export function GET() {
-  const list: PlanRecipe[] = (recipes as unknown as RawRecipe[])
+  const all = recipes as unknown as RawRecipe[];
+  const list: PlanRecipe[] = all
     .map((recipe) => {
       const ingredients: PlanIngredient[] = [];
       for (const step of recipe.steps) {
@@ -67,6 +69,8 @@ export function GET() {
         slug: recipe.slug,
         title: recipe.title,
         counters: recipe.counters,
+        // Only the 58 `kit:` variants read anywhere but at their own slug. See search.json.ts.
+        page: recipe.kit ? pageOf(recipe, all) : undefined,
         servings: recipe.metadata.servings ?? null,
         ingredients,
       };
