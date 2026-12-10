@@ -298,6 +298,7 @@ $ node scripts/check-recipes.mjs --labels recipes/soups/new-england-clam-chowder
 | `src/components/RecipeTable.astro` | The table, plus tap-to-cross-off. |
 | `src/pages/index.astro` | The counters, and the search over all of them. The index is fetched from `/search.json` on the first keystroke, so no page carries it. |
 | `src/pages/menu/[counter].astro` | One counter's menu. |
+| `src/pages/export.json.ts` | Every recipe whole, for a program rather than a page: the steps as sentences, the amounts as numbers, the clock, and every authored line, each one a reader's answer written down. A `sourceHash` per file says what changed and no build time says nothing else did. No page fetches it. |
 | `scripts/menu-sections.mjs` | Lifts the menu section names out of `docs/gaps/*.md` into `counters.json`. |
 | `src/styles/b28-clay.css` | Vendored from the shared kit — `just sync-kit` to update. |
 

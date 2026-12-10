@@ -32,6 +32,12 @@ export interface RawTimer {
 
 export interface RawStep {
   index: number;
+  /**
+   * The whole step as a sentence a person can cook from: ingredients and their amounts in place,
+   * and a reference to an earlier step read as what it made ("the batter"). Not drawn anywhere —
+   * the table reads `rawLabel` — and carried for /export.json, which has no table to point at.
+   */
+  text: string;
   /** The step text with its ingredients removed — see cleanLabel(). */
   rawLabel: string;
   /** A `>> step:` line on the line above the step wins over the derived label. */
@@ -45,6 +51,8 @@ export interface RawRecipe {
   slug: string;
   /** Repo-relative path of the .cook file it came from. */
   path: string;
+  /** sha256 of that file's bytes, hex, taken off the same read the parse used. */
+  sourceHash: string;
   title: string;
   category: string;
   tags: string[];
@@ -156,6 +164,18 @@ export interface RecipeTree {
 
 const isOpStep = (step: RawStep) => step.ingredients.length > 0 || step.refs.length > 0;
 
+/**
+ * The words the table prints for a step: the `>> step:` line when there is one, the tidied
+ * sentence otherwise. A step that uses nothing is a full-width row rather than a cell, and a
+ * full-width row is a whole sentence, so it gets its capital letter back. One function, so the
+ * table and anything that names a step to someone without a table cannot disagree.
+ */
+export function stepLabel(step: RawStep): string {
+  const label = step.labelOverride ?? cleanLabel(step.rawLabel);
+  if (isOpStep(step)) return label;
+  return label ? label[0].toUpperCase() + label.slice(1) : '';
+}
+
 export function buildTree(recipe: RawRecipe): RecipeTree {
   const headers: string[] = [];
   const footers: string[] = [];
@@ -163,10 +183,9 @@ export function buildTree(recipe: RawRecipe): RecipeTree {
   let seenOp = false;
 
   for (const step of recipe.steps) {
-    const label = step.labelOverride ?? cleanLabel(step.rawLabel);
+    const label = stepLabel(step);
     if (!isOpStep(step)) {
-      // A full-width row is a whole sentence, so give it back its capital letter.
-      (seenOp ? footers : headers).push(label ? label[0].toUpperCase() + label.slice(1) : '');
+      (seenOp ? footers : headers).push(label);
       continue;
     }
     seenOp = true;
