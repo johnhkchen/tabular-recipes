@@ -41,7 +41,7 @@ tamagoyaki · chawanmushi
 shichimi-togarashi
 
 **Rice bowls and one-plate suppers.** oyakodon · gyudon · omurice · chahan · okonomiyaki ·
-japanese-beef-curry
+japanese-beef-curry · japanese-chicken-curry
 
 Ten of those thirty-eight were already on the site and were shelved here rather than rewritten:
 `dashi`, `miso-soup`, `gyoza`, `karaage`, `okonomiyaki`, `chawanmushi`, `japanese-beef-curry`,

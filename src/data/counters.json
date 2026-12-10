@@ -1638,7 +1638,9 @@
           "items": [
             "chicken-adobo-instant-pot",
             "chicken-cacciatore-instant-pot",
-            "tebamoto-no-sappari-ni"
+            "tebamoto-no-sappari-ni",
+            "chicken-tinola",
+            "japanese-chicken-curry"
           ]
         },
         {
@@ -1648,7 +1650,8 @@
             "refried-beans-instant-pot",
             "ful-medames-instant-pot",
             "boston-baked-beans-instant-pot",
-            "gigantes-plaki-instant-pot"
+            "gigantes-plaki-instant-pot",
+            "dal-tadka-instant-pot"
           ]
         },
         {
@@ -1859,7 +1862,8 @@
             "omurice",
             "chahan",
             "okonomiyaki",
-            "japanese-beef-curry"
+            "japanese-beef-curry",
+            "japanese-chicken-curry"
           ]
         }
       ]
@@ -2032,12 +2036,23 @@
             "air-fryer-halloumi",
             "air-fryer-tofu",
             "air-fryer-chicken-tikka",
-            "air-fryer-shish-tawook"
+            "air-fryer-shish-tawook",
+            "air-fryer-chicken-drumsticks",
+            "air-fryer-gochujang-drumsticks"
           ],
           "notes": [
             {
               "note": "Everything here washes two things or fewer, cooks in one plug-in machine, and is on the table in 45 minutes."
             }
+          ]
+        },
+        {
+          "title": "Start to finish in the pot",
+          "items": [
+            "chicken-adobo-instant-pot",
+            "chicken-tinola",
+            "japanese-chicken-curry",
+            "dal-tadka-instant-pot"
           ]
         },
         {

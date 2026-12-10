@@ -30,10 +30,11 @@ chile-verde-instant-pot · chili-con-carne-instant-pot · hungarian-goulash-inst
 collard-greens-instant-pot · borscht-instant-pot
 
 **Chicken on a weeknight.** chicken-adobo-instant-pot · chicken-cacciatore-instant-pot ·
-tebamoto-no-sappari-ni
+tebamoto-no-sappari-ni · chicken-tinola · japanese-chicken-curry
 
 **Beans from dry.** cuban-black-beans-instant-pot · refried-beans-instant-pot ·
-ful-medames-instant-pot · boston-baked-beans-instant-pot · gigantes-plaki-instant-pot
+ful-medames-instant-pot · boston-baked-beans-instant-pot · gigantes-plaki-instant-pot ·
+dal-tadka-instant-pot
 
 **Stocks and broths.** tonkotsu-broth-instant-pot · pho-broth-instant-pot ·
 chintan-broth-instant-pot · chicken-broth-instant-pot · ham-hock-stock-instant-pot

@@ -1,5 +1,13 @@
 # The Air Fryer & the Pot — what is missing
 
+**December 2026: 27, and the pot half is no longer empty.** Two air fryer drumstick dishes joined
+the basket, and *Start to finish in the pot* came back with four Instant Pot dinners for two that
+clear all three bars: `chicken-adobo-instant-pot` (40 min derived, 45 by `>> time:`, one thing),
+`chicken-tinola` (37/45, one), `japanese-chicken-curry` (39/45, one) and `dal-tadka-instant-pot`
+(34/40, one). They were written for the gate rather than found in the pool. Each one is a main
+meant to go over rice from a rice cooker, so the day's sink is the rice cooker plus one thing. The
+figures below this note are from before they landed and have not been re-run.
+
 **21 recipes, and the twenty-one is the finding.** This counter is a gate rather than a genre: a
 dish is on it only if it washes two things or fewer, is cooked by one plug-in machine, and is on
 the table in forty-five minutes. S-008 said in advance that if fewer than about twenty-five clear
@@ -59,7 +67,11 @@ it already drops. The dry run is safe and is the one to use.
 
 **Straight out of the basket.** air-fryer-chicken-wings · air-fryer-chicken-thighs ·
 air-fryer-salmon · air-fryer-saba-shioyaki · air-fryer-halloumi · air-fryer-tofu ·
-air-fryer-chicken-tikka · air-fryer-shish-tawook
+air-fryer-chicken-tikka · air-fryer-shish-tawook · air-fryer-chicken-drumsticks ·
+air-fryer-gochujang-drumsticks
+
+**Start to finish in the pot.** chicken-adobo-instant-pot · chicken-tinola ·
+japanese-chicken-curry · dal-tadka-instant-pot
 
 **Vegetables that go crisp.** air-fryer-brussels-sprouts · air-fryer-broccoli ·
 air-fryer-cauliflower · air-fryer-sweet-potatoes · air-fryer-chips · air-fryer-batata-harra ·

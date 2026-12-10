@@ -49,27 +49,27 @@ describe('vesselAnchor', () => {
 });
 
 describe('the shape of the collection', () => {
-  it('gives one page to each dish, and that is 638 of the 698 files', () => {
-    expect(all).toHaveLength(698);
-    expect(dishes(all)).toHaveLength(638);
-    expect(new Set(all.map((r) => r.dish)).size).toBe(638);
+  it('gives one page to each dish, and that is 642 of the 703 files', () => {
+    expect(all).toHaveLength(703);
+    expect(dishes(all)).toHaveLength(642);
+    expect(new Set(all.map((r) => r.dish)).size).toBe(642);
   });
 
-  it('retires 60 pages: 27 Instant Pot, 20 Slow Cooker, 13 Air Fryer', () => {
-    expect(kitted).toHaveLength(60);
+  it('retires 61 pages: 28 Instant Pot, 20 Slow Cooker, 13 Air Fryer', () => {
+    expect(kitted).toHaveLength(61);
     const split: Record<string, number> = {};
     for (const r of kitted) split[r.kit!] = (split[r.kit!] ?? 0) + 1;
-    expect(split).toEqual({ 'Instant Pot': 27, 'Slow Cooker': 20, 'Air Fryer': 13 });
+    expect(split).toEqual({ 'Instant Pot': 28, 'Slow Cooker': 20, 'Air Fryer': 13 });
   });
 
-  it('groups 107 files into 47 dishes — 34 of two and 13 of three', () => {
+  it('groups 109 files into 48 dishes — 35 of two and 13 of three', () => {
     const sizes: Record<number, number> = {};
     for (const r of all) {
       const n = r.variants.length + 1;
       if (n > 1) sizes[n] = (sizes[n] ?? 0) + 1;
     }
-    expect(sizes).toEqual({ 2: 68, 3: 39 });
-    expect(68 / 2 + 39 / 3).toBe(47);
+    expect(sizes).toEqual({ 2: 70, 3: 39 });
+    expect(70 / 2 + 39 / 3).toBe(48);
   });
 
   /*
@@ -179,9 +179,9 @@ describe('dishPageOf', () => {
 });
 
 describe('movedPages', () => {
-  it('accounts for all 60 retired URLs and sends none of them to itself', () => {
+  it('accounts for all 61 retired URLs and sends none of them to itself', () => {
     const moved = movedPages(all);
-    expect(moved).toHaveLength(60);
+    expect(moved).toHaveLength(61);
     for (const { recipe, to } of moved) {
       expect(to.startsWith(`${recipe.slug}/`), recipe.slug).toBe(false);
       expect(to, recipe.slug).toContain('#vessel-');
@@ -205,17 +205,17 @@ describe('what the merge must never flatten', () => {
     .filter((d) => d.variants.length > 0)
     .map((d) => vesselsOf(d, all));
 
-  it('finds all 47 dishes that have more than one vessel', () => {
-    expect(groups).toHaveLength(47);
+  it('finds all 48 dishes that have more than one vessel', () => {
+    expect(groups).toHaveLength(48);
   });
 
   const differs = (read: (r: RawRecipe) => unknown) =>
     groups.filter((g) => new Set(g.map((r) => JSON.stringify(read(r) ?? null))).size > 1).length;
 
   it('keeps the disagreements the collection actually holds', () => {
-    expect(differs((r) => r.slack?.level), 'slack').toBe(24);
-    expect(differs((r) => r.washingUp?.count), 'washing-up').toBe(33);
-    expect(differs((r) => r.keeps?.character), 'keeps').toBe(44);
+    expect(differs((r) => r.slack?.level), 'slack').toBe(25);
+    expect(differs((r) => r.washingUp?.count), 'washing-up').toBe(34);
+    expect(differs((r) => r.keeps?.character), 'keeps').toBe(45);
     expect(differs((r) => r.capacity && [r.capacity.servings, r.capacity.vessel]), 'capacity').toBe(21);
   });
 
