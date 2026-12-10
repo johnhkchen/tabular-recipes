@@ -41,7 +41,7 @@ beef-bourguignon · coq-au-vin · braised-short-ribs · osso-buco · oxtails · 
 hungarian-goulash · brunswick-stew · carnitas · cachete · chile-verde · lamb-tagine · doro-wat ·
 japanese-beef-curry · massaman-curry · thai-red-curry · thai-yellow-curry · panang-curry ·
 rogan-josh · vindaloo · passanda · madras · dopiaza · bhuna · balti · jalfrezi ·
-soy-sauce-chicken · white-cut-chicken
+soy-sauce-chicken · white-cut-chicken · tudou-shao-ji
 
 **Skillet dinners.** shakshuka · tortilla-espanola · skillet-lasagna · one-pot-pasta ·
 beef-stroganoff · smothered-pork-chops · country-fried-steak · chicken-adobo · tinga-de-pollo ·
