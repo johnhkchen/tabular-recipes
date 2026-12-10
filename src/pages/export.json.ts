@@ -37,6 +37,7 @@ import { pageOf } from '../lib/dishes.ts';
 import { boundSteps, costOf, servingsOf } from '../lib/scaling.ts';
 import { buildSchedule } from '../lib/schedule.ts';
 import { isStaple } from '../lib/staples.ts';
+import { describeUnit, readNoteAmounts } from '../lib/units.ts';
 import { timeSummaryOf } from '../lib/time-summary.ts';
 import { type RawRecipe, stepLabel } from '../lib/tree.ts';
 import { url } from '../lib/url.ts';
@@ -79,21 +80,45 @@ export function GET({ site }: Pick<APIContext, 'site'>) {
         servings,
         servingsText: recipe.metadata.servings ?? null,
         ingredients: recipe.steps.flatMap((step) =>
-          step.ingredients.map((ing) => ({
-            name: ing.name,
-            quantity: ing.quantity,
-            // The parenthetical as written: often a second unit (`200 g`), sometimes a prep note
-            // (`sliced`), sometimes both (`450 g; sliced 1/4-in thick`). Null when there is none.
-            note: ing.note,
-            amount: ing.amount,
-            staple: isStaple(ing.name),
-            step: step.index,
-          })),
+          step.ingredients.map((ing) => {
+            const note = readNoteAmounts(ing.note);
+            return {
+              name: ing.name,
+              quantity: ing.quantity,
+              // The parenthetical as written: often a second unit (`200 g`), sometimes a prep note
+              // (`sliced`), sometimes both (`450 g; sliced 1/4-in thick`). Null when there is none.
+              note: ing.note,
+              /*
+               * `value` and `unit` exactly as plan.json has them, and `unit` as units.ts reads
+               * it: one spelling, its system, how many mL or g it is, whether it is a size
+               * ("large") rather than a measure, and whether the table knew it at all.
+               */
+              amount: { ...ing.amount, canonical: describeUnit(ing.amount.unit) },
+              /*
+               * The same quantity measured again, read out of `note` — `450 g` from `(450 g;
+               * sliced)` — so a program scaling the recipe scales both. Empty when the note
+               * gives no mass or volume at its front. `each: true` says the measure is of ONE of
+               * the things counted — `2 cans (15 oz each)` is 30 oz. `noteRest` is the note with
+               * the measures taken out.
+               */
+              noteAmounts: note.amounts.map((a) => ({
+                ...a,
+                each: note.each,
+                canonical: describeUnit(a.unit),
+              })),
+              noteRest: note.rest,
+              staple: isStaple(ing.name),
+              step: step.index,
+            };
+          }),
         ),
         steps: recipe.steps.map((step) => ({
           index: step.index,
           label: stepLabel(step),
           text: step.text,
+          // The same sentence with ingredient names only, for a reader that shows the amounts
+          // beside the step and scales them; there, a sentence saying "1 lb" goes stale.
+          textWithoutAmounts: step.textWithoutAmounts,
           // The earlier steps whose result this one takes in: the table's edges.
           uses: step.refs,
           timers: step.timers.map((timer) => ({

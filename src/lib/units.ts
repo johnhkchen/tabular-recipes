@@ -549,3 +549,103 @@ export function matchesStaple(name: string, patterns: readonly string[]): boolea
     return false;
   });
 }
+
+/* ---- for a reader with no unit table of its own ---------------------------- */
+
+/** What canonicalUnit() knows about a unit, plus the two things it does not say out loud. */
+export interface UnitDescription extends CanonicalUnit {
+  /** A size you count by — "2 large" — rather than a measure. It describes the food, not the amount. */
+  size: boolean;
+  /**
+   * False when the word is not in the table and was kept as a count of itself ("2 in", "1
+   * tray"). Nothing converts it, and a program should not try either.
+   */
+  known: boolean;
+}
+
+/**
+ * canonicalUnit()'s answer, for a program that has to map units onto a table of its own and
+ * needs to know which ones it can convert, which are sizes, and which nobody here recognised.
+ */
+export function describeUnit(unit: string | null): UnitDescription | null {
+  const canon = canonicalUnit(unit);
+  if (!canon) return null;
+  const def = UNITS[canon.unit];
+  return { ...canon, size: Boolean(def?.descriptor), known: Boolean(def) };
+}
+
+/** One amount out of a note, and whether the author hedged it. */
+export interface NoteAmount extends Amount {
+  value: number;
+  unit: string;
+  /** The note said "about". */
+  approximate: boolean;
+}
+
+export interface NoteReading {
+  /** The measures the note gives for the same quantity, in the order written. Often one. */
+  amounts: NoteAmount[];
+  /**
+   * The measure is of ONE of the things counted — `2 cans (15 oz each)` is 30 oz. Written
+   * straight after the measure, a dozen times in the collection, and the difference between
+   * a total and half of one.
+   */
+  each: boolean;
+  /** What the note says once those are taken out — `sliced`, `packed` — or null when nothing is left. */
+  rest: string | null;
+}
+
+/** `450`, `1.5`, `1/2`, `2 1/2`. */
+const NOTE_NUMBER = String.raw`(\d+\s+\d+/\d+|\d+/\d+|\d+(?:\.\d+)?)`;
+/** One measure: a number and a unit word, `fl oz` being the one unit with a space in it. */
+const NOTE_MEASURE = new RegExp(String.raw`^${NOTE_NUMBER}\s*(fl\.?\s*oz|[A-Za-z]+)\b\.?`);
+const NOTE_HEDGE = /^(about|approx\.?|approximately|roughly|around|~)\s*/i;
+/** What sits between two measures of one thing: `1.5 lb / 700 g`, `2 cups or 480 mL`. */
+const NOTE_BETWEEN = /^\s*(\/|or)\s*/i;
+
+function noteNumber(text: string): number {
+  const parts = text.trim().split(/\s+/);
+  return parts.reduce((sum, part) => {
+    const [n, d] = part.split('/').map(Number);
+    return sum + (d ? n / d : n);
+  }, 0);
+}
+
+/**
+ * `(450 g; sliced 1/4-in thick)` → 450 g, and `sliced 1/4-in thick`.
+ *
+ * The parenthetical after an ingredient is where this collection writes the second measure
+ * of the same quantity — 3,470 times — and also where it writes how to cut it, which brand
+ * of salt, or nothing to do with amounts at all. A program scaling a recipe needs the measure
+ * as a number, or it doubles `1 lb` and leaves `450 g` where it was.
+ *
+ * STRICT ABOUT WHAT COUNTS. Only a mass or a volume at the very front, optionally hedged with
+ * "about", is read — the second measure of an amount is always one of those. `4 in` is a
+ * length, `2 percent of the weight` is a ratio, `#1 grade` is a name, and all of them come back
+ * as no amounts and the whole note as `rest`. A note this cannot read is never half-read.
+ */
+export function readNoteAmounts(note: string | null): NoteReading {
+  if (!note) return { amounts: [], each: false, rest: null };
+  const amounts: NoteAmount[] = [];
+  let text = note.trim();
+
+  for (;;) {
+    const hedge = text.match(NOTE_HEDGE);
+    const after = hedge ? text.slice(hedge[0].length) : text;
+    const measure = after.match(NOTE_MEASURE);
+    if (!measure) break;
+    const unit = describeUnit(measure[2]);
+    if (!unit?.known || unit.system === 'count') break;
+    amounts.push({ value: noteNumber(measure[1]), unit: measure[2], approximate: Boolean(hedge) });
+    text = after.slice(measure[0].length);
+    const between = text.match(NOTE_BETWEEN);
+    if (!between) break;
+    text = text.slice(between[0].length);
+  }
+
+  if (amounts.length === 0) return { amounts, each: false, rest: note };
+  const each = /^\s*each\b/i.test(text);
+  if (each) text = text.replace(/^\s*each\b/i, '');
+  const rest = text.replace(/^[\s;,:—–-]+/, '').trim();
+  return { amounts, each, rest: rest || null };
+}

@@ -107,7 +107,14 @@ function stripIngredients(items, recipe) {
  */
 const DETERMINER = /\b(the|a|an|your|this|that|each|both|all)\s+$/i;
 
-function stepText(items, recipe) {
+/*
+ * `withAmounts: false` is the same sentence with each ingredient as its name alone — "Toss flank
+ * steak with egg white…" — for a reader that shows the amounts beside the step and scales them.
+ * There, a sentence still saying "1 lb" after the list says "2 lb" is the step and the list
+ * disagreeing, so the sentence leaves the number to the list. The note goes with the amount:
+ * how a thing is cut is on its ingredient row, not lost.
+ */
+function stepText(items, recipe, { withAmounts = true } = {}) {
   let text = '';
   for (const item of items) {
     if (item.type === 'text') text += item.value;
@@ -119,7 +126,7 @@ function stepText(items, recipe) {
       if (ing.relation?.relation?.type === 'reference' && ing.relation?.reference_target === 'step') {
         text += DETERMINER.test(text) ? ing.name : `the ${ing.name}`;
       } else {
-        text += ingredientDisplay(ing);
+        text += withAmounts ? ingredientDisplay(ing) : ing.name;
       }
     }
   }
@@ -252,6 +259,7 @@ export function normalise(source, { slug, path: relPath, folder }) {
       steps.push({
         index,
         text: stepText(items, recipe),
+        textWithoutAmounts: stepText(items, recipe, { withAmounts: false }),
         rawLabel,
         labelOverride,
         ingredients,

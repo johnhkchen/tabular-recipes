@@ -10,10 +10,12 @@ import {
   canCombine,
   canonicalUnit,
   combine,
+  describeUnit,
   formatAmount,
   formatTotal,
   humanise,
   matchesStaple,
+  readNoteAmounts,
 } from './units.ts';
 import type { Amount } from './units.ts';
 import staplesFile from '../data/staples.json';
@@ -471,5 +473,72 @@ describe('matchesStaple', () => {
   it('is case-insensitive and takes an empty list as no', () => {
     expect(matchesStaple('Kosher Salt', ['salt'])).toBe(true);
     expect(matchesStaple('kosher salt', [])).toBe(false);
+  });
+});
+
+describe('describeUnit', () => {
+  it('says a size is a size and not a measure', () => {
+    expect(describeUnit('large')).toEqual({ unit: 'large', system: 'count', per: 1, size: true, known: true });
+    expect(describeUnit('cloves')?.size).toBe(false);
+  });
+
+  it('says when the table never heard of the word, rather than pretending it did', () => {
+    expect(describeUnit('tray')).toEqual({ unit: 'tray', system: 'count', per: 1, size: false, known: false });
+    expect(describeUnit('Tbsp')?.known).toBe(true);
+    expect(describeUnit(null)).toBeNull();
+  });
+});
+
+/*
+ * The second measure out of the parenthetical. Strict: only a mass or a volume at the very
+ * front is an amount, and a note it cannot read comes back whole as `rest`, never half-read.
+ */
+describe('readNoteAmounts', () => {
+  const read = (note: string | null) => readNoteAmounts(note);
+
+  it('reads the measure and keeps the rest of the note', () => {
+    expect(read('450 g; sliced 1/4-in thick across the grain')).toEqual({
+      amounts: [{ value: 450, unit: 'g', approximate: false }],
+      each: false,
+      rest: 'sliced 1/4-in thick across the grain',
+    });
+    expect(read('240 mL')).toEqual({ amounts: [{ value: 240, unit: 'mL', approximate: false }], each: false, rest: null });
+    expect(read('1 gal, cold').rest).toBe('cold');
+  });
+
+  it('reads fractions, mixed numbers and a brand after the measure', () => {
+    expect(read('2 1/2 Tbs Diamond Crystal')).toEqual({
+      amounts: [{ value: 2.5, unit: 'Tbs', approximate: false }],
+      each: false,
+      rest: 'Diamond Crystal',
+    });
+    expect(read('1/2 cup packed').amounts[0].value).toBe(0.5);
+  });
+
+  it('reads two measures of one thing, and a hedge', () => {
+    expect(read('about 1.5 lb / 700 g; patted dry')).toEqual({
+      amounts: [
+        { value: 1.5, unit: 'lb', approximate: true },
+        { value: 700, unit: 'g', approximate: false },
+      ],
+      each: false,
+      rest: 'patted dry',
+    });
+  });
+
+  it('knows a measure of one of the things from a measure of all of them', () => {
+    expect(read('15 oz each; drained and rinsed')).toEqual({
+      amounts: [{ value: 15, unit: 'oz', approximate: false }],
+      each: true,
+      rest: 'drained and rinsed',
+    });
+    expect(read('6 oz / 170 g each, skin off').each).toBe(true);
+  });
+
+  it('reads no amount out of a length, a ratio, a count or a name', () => {
+    for (const note of ['4 in', '2 in, sliced thin', 'about 2 percent of the weight', 'about 12 cloves, minced', '#1 grade', 'sliced', '3/4-in thick, about 2 lb / 900 g']) {
+      expect(read(note)).toEqual({ amounts: [], each: false, rest: note });
+    }
+    expect(read(null)).toEqual({ amounts: [], each: false, rest: null });
   });
 });

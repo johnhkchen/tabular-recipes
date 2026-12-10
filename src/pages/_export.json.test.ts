@@ -12,6 +12,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import recipes from '../generated/recipes.json';
 import { readStepRefs } from '../lib/step-refs.ts';
+import { describeUnit, readNoteAmounts } from '../lib/units.ts';
 import { stepBlocks } from '../lib/step-labels.ts';
 import { buildTree, type OpNode, type RawRecipe } from '../lib/tree.ts';
 import { GET as exportGET, SCHEMA } from './export.json.ts';
@@ -131,7 +132,8 @@ describe('the ingredients', () => {
         if (
           got.name !== want.name ||
           got.quantity !== want.quantity ||
-          JSON.stringify(got.amount) !== JSON.stringify(want.amount) ||
+          got.amount.value !== want.amount.value ||
+          got.amount.unit !== want.amount.unit ||
           got.staple !== Boolean(want.staple)
         ) {
           wrong.push(`${p.slug}: ${want.name}`);
@@ -149,6 +151,55 @@ describe('the ingredients', () => {
     expect(sugar).toBeDefined();
     const [slug, ing] = sugar!;
     expect(entry(slug).ingredients.some((r: Entry) => r.name === ing.name && r.note === '200 g')).toBe(true);
+  });
+});
+
+/*
+ * What a program needs to scale a recipe without a unit table or a note parser of its own. Both
+ * are units.ts's answers; this holds the endpoint to carrying them for every row.
+ */
+describe('what a program needs to scale it', () => {
+  it('says what every unit is, as units.ts reads it', () => {
+    const wrong = file.recipes.flatMap((r: Entry) =>
+      r.ingredients
+        .filter((row: Entry) => JSON.stringify(row.amount.canonical) !== JSON.stringify(describeUnit(row.amount.unit)))
+        .map((row: Entry) => `${r.slug}: ${row.name}`),
+    );
+    expect(wrong).toEqual([]);
+    const row = entry('beef-with-broccoli').ingredients.find((i: Entry) => i.name === 'garlic');
+    expect(row.amount).toEqual({
+      value: 3,
+      unit: 'cloves',
+      canonical: { unit: 'clove', system: 'count', per: 1, size: false, known: true },
+    });
+  });
+
+  it('reads the second measure out of every note, and leaves the rest of the note', () => {
+    const wrong: string[] = [];
+    for (const r of file.recipes) {
+      for (const row of r.ingredients) {
+        const reading = readNoteAmounts(row.note);
+        const want = reading.amounts.map((a) => ({ ...a, each: reading.each, canonical: describeUnit(a.unit) }));
+        if (JSON.stringify(row.noteAmounts) !== JSON.stringify(want) || row.noteRest !== reading.rest) {
+          wrong.push(`${r.slug}: ${row.name}`);
+        }
+      }
+    }
+    expect(wrong).toEqual([]);
+    const steak = entry('beef-with-broccoli').ingredients[0];
+    expect(steak.noteAmounts).toEqual([
+      {
+        value: 450,
+        unit: 'g',
+        approximate: false,
+        each: false,
+        canonical: { unit: 'g', system: 'mass', per: 1, size: false, known: true },
+      },
+    ]);
+    expect(steak.noteRest).toBe('sliced 1/4-in thick across the grain');
+    const rows = file.recipes.flatMap((r: Entry) => r.ingredients);
+    expect(rows.filter((row: Entry) => row.noteAmounts.length).length).toBeGreaterThan(3000);
+    expect(rows.filter((row: Entry) => row.noteAmounts.some((a: Entry) => a.each)).length).toBeGreaterThan(5);
   });
 });
 
@@ -183,6 +234,25 @@ describe('the steps', () => {
       for (const s of r.steps) {
         // `#1` is a grade of curing salt in a note, not cookware; cookware is `#name{`.
         if (!s.text || /@|~\{|~\w+\{|#[\w ]+\{|\{|\}/.test(s.text)) wrong.push(`${r.slug} ${s.index}`);
+      }
+    }
+    expect(wrong).toEqual([]);
+  });
+
+  it('can be read without its amounts, for a reader that lists them beside the step', () => {
+    const steps = entry('beef-with-broccoli').steps;
+    expect(steps[0].textWithoutAmounts).toBe(
+      'Toss flank steak with egg white, cornstarch, Shaoxing wine, and baking soda, then rest 30 min in the fridge.',
+    );
+    const wrong: string[] = [];
+    for (const recipe of all) {
+      for (const step of recipe.steps) {
+        const plain = entry(recipe.slug).steps[step.index].textWithoutAmounts;
+        const named = step.ingredients.every((ing) => plain.includes(ing.name));
+        const unchanged = step.ingredients.every((ing) => ing.display === ing.name);
+        if (!named || (unchanged ? plain !== step.text : plain.length >= step.text.length)) {
+          wrong.push(`${recipe.slug} step ${step.index + 1}`);
+        }
       }
     }
     expect(wrong).toEqual([]);
